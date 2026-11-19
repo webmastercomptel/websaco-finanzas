@@ -311,6 +311,10 @@ describe('inventario de rutas', () => {
    * - catalogo-permisos: the Finanzas key list those two screens draw.
    * - residentes/correos: owners and tenants get invoices under either
    *   product, so their portal access is managed under either.
+   * - mi-copropiedad (GET, "Datos"): the coproperty's own identity record is
+   *   read-only for whoever holds a configuration key (Finanzas
+   *   `Configuracion` or Administración `config.ver`), whichever product the
+   *   building bought.
    */
   it('las únicas rutas compartidas entre módulos (@ModuloAlguno) son las justificadas', () => {
     const compartidas: string[] = [];
@@ -341,6 +345,7 @@ describe('inventario de rutas', () => {
       'EquipoController.listar',
       'EquipoController.obtener',
       'EquipoController.reenviarInvitacion',
+      'MiCopropiedadController.findOne',
       'PortalController.unidades',
       'ResidentesCorreosController.listar',
       'ResidentesCorreosController.permitir',
