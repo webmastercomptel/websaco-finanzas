@@ -336,7 +336,7 @@ describe('CopropiedadesService.create', () => {
       mockComptable() as never,
     );
 
-    await service.create({ nombre: 'Nueva Copro' }, ACTOR);
+    await service.create({ plan: 'A2', nombre: 'Nueva Copro' }, ACTOR);
 
     expect(modelo.escrituras[0]).toMatchObject({ codigo: '0010' });
   });
@@ -359,7 +359,7 @@ describe('CopropiedadesService.create', () => {
       mockComptable() as never,
     );
 
-    await service.create({ nombre: 'Nueva Copro' }, ACTOR);
+    await service.create({ plan: 'A2', nombre: 'Nueva Copro' }, ACTOR);
 
     expect(auditoria.registrar).toHaveBeenCalledWith({
       actorAccountId: ACTOR.accountId,
@@ -390,7 +390,7 @@ describe('CopropiedadesService.create', () => {
     );
 
     await expect(
-      service.create({ nombre: 'Nueva Copro' }, ACTOR),
+      service.create({ plan: 'A2', nombre: 'Nueva Copro' }, ACTOR),
     ).rejects.toThrow('audit down');
   });
 });
@@ -671,6 +671,7 @@ describe('CopropiedadesService — aplicarReglaGestionEdificios', () => {
 
       await service.create(
         {
+          plan: 'A2',
           nombre: 'X',
           usaGestionEdificios: true,
           websaco3CopropiedadId: ID,
@@ -688,7 +689,10 @@ describe('CopropiedadesService — aplicarReglaGestionEdificios', () => {
       const { service } = construirService([documento()]);
 
       await expect(
-        service.create({ nombre: 'X', usaGestionEdificios: true }, ACTOR),
+        service.create(
+          { plan: 'A2', nombre: 'X', usaGestionEdificios: true },
+          ACTOR,
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
@@ -698,6 +702,7 @@ describe('CopropiedadesService — aplicarReglaGestionEdificios', () => {
       await expect(
         service.create(
           {
+            plan: 'A2',
             nombre: 'X',
             usaGestionEdificios: true,
             nit: '900123456',
@@ -714,6 +719,7 @@ describe('CopropiedadesService — aplicarReglaGestionEdificios', () => {
       await expect(
         service.create(
           {
+            plan: 'A2',
             nombre: 'X',
             usaGestionEdificios: true,
             websaco3CopropiedadId: 'zzzzzzzzzzzzzzzzzzzzzzzz',
@@ -733,7 +739,12 @@ describe('CopropiedadesService — aplicarReglaGestionEdificios', () => {
 
       await expect(
         service.create(
-          { nombre: 'X', usaGestionEdificios: true, websaco3CopropiedadId: id },
+          {
+            plan: 'A2',
+            nombre: 'X',
+            usaGestionEdificios: true,
+            websaco3CopropiedadId: id,
+          },
           ACTOR,
         ),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -747,6 +758,7 @@ describe('CopropiedadesService — aplicarReglaGestionEdificios', () => {
 
       await service.create(
         {
+          plan: 'A2',
           nombre: 'X',
           usaGestionEdificios: true,
           websaco3CopropiedadId: ID.toUpperCase(),
@@ -897,6 +909,7 @@ describe('CopropiedadesService — aplicarReglaGestionEdificios', () => {
 
       await service.create(
         {
+          plan: 'A2',
           nombre: 'X',
           usaGestionEdificios: false,
           websaco3CopropiedadId: ID,
@@ -947,7 +960,12 @@ describe('CopropiedadesService — unicidad de websaco3CopropiedadId', () => {
       const { modelo, service } = construirService([documento()]);
 
       await service.create(
-        { nombre: 'X', usaGestionEdificios: true, websaco3CopropiedadId: ID },
+        {
+          plan: 'A2',
+          nombre: 'X',
+          usaGestionEdificios: true,
+          websaco3CopropiedadId: ID,
+        },
         ACTOR,
       );
 
@@ -965,7 +983,12 @@ describe('CopropiedadesService — unicidad de websaco3CopropiedadId', () => {
       });
 
       const intento = service.create(
-        { nombre: 'X', usaGestionEdificios: true, websaco3CopropiedadId: ID },
+        {
+          plan: 'A2',
+          nombre: 'X',
+          usaGestionEdificios: true,
+          websaco3CopropiedadId: ID,
+        },
         ACTOR,
       );
 
@@ -982,6 +1005,7 @@ describe('CopropiedadesService — unicidad de websaco3CopropiedadId', () => {
       await expect(
         service.create(
           {
+            plan: 'A2',
             nombre: 'X',
             usaGestionEdificios: true,
             websaco3CopropiedadId: ID.toUpperCase(),
@@ -999,9 +1023,14 @@ describe('CopropiedadesService — unicidad de websaco3CopropiedadId', () => {
         duplicado: true,
       });
 
-      await service.create({ nombre: 'X' }, ACTOR);
+      await service.create({ plan: 'A2', nombre: 'X' }, ACTOR);
       await service.create(
-        { nombre: 'Y', usaGestionEdificios: false, websaco3CopropiedadId: ID },
+        {
+          plan: 'A2',
+          nombre: 'Y',
+          usaGestionEdificios: false,
+          websaco3CopropiedadId: ID,
+        },
         ACTOR,
       );
 
@@ -1017,7 +1046,12 @@ describe('CopropiedadesService — unicidad de websaco3CopropiedadId', () => {
 
       await expect(
         service.create(
-          { nombre: 'X', usaGestionEdificios: true, websaco3CopropiedadId: ID },
+          {
+            plan: 'A2',
+            nombre: 'X',
+            usaGestionEdificios: true,
+            websaco3CopropiedadId: ID,
+          },
           ACTOR,
         ),
       ).rejects.toBeInstanceOf(ConflictException);
@@ -1030,7 +1064,12 @@ describe('CopropiedadesService — unicidad de websaco3CopropiedadId', () => {
 
       await expect(
         service.create(
-          { nombre: 'X', usaGestionEdificios: true, websaco3CopropiedadId: ID },
+          {
+            plan: 'A2',
+            nombre: 'X',
+            usaGestionEdificios: true,
+            websaco3CopropiedadId: ID,
+          },
           ACTOR,
         ),
       ).rejects.toBe(original);
@@ -1183,7 +1222,7 @@ describe('CopropiedadesService — comptableEmpresaId', () => {
       const { modelo, service, comptable } = construirService([documento()]);
 
       await service.create(
-        { nombre: 'X', comptableEmpresaId: ID.toUpperCase() },
+        { plan: 'A2', nombre: 'X', comptableEmpresaId: ID.toUpperCase() },
         ACTOR,
       );
 
@@ -1195,7 +1234,7 @@ describe('CopropiedadesService — comptableEmpresaId', () => {
     it('sin Empresa no consulta a Comptable', async () => {
       const { service, comptable } = construirService([documento()]);
 
-      await service.create({ nombre: 'X' }, ACTOR);
+      await service.create({ plan: 'A2', nombre: 'X' }, ACTOR);
 
       expect(comptable.consultarEmpresa).not.toHaveBeenCalled();
     });
@@ -1204,7 +1243,10 @@ describe('CopropiedadesService — comptableEmpresaId', () => {
       const { modelo, service, comptable } = construirService([documento()]);
 
       await expect(
-        service.create({ nombre: 'X', comptableEmpresaId: '0x1234' }, ACTOR),
+        service.create(
+          { plan: 'A2', nombre: 'X', comptableEmpresaId: '0x1234' },
+          ACTOR,
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(comptable.consultarEmpresa).not.toHaveBeenCalled();
       expect(modelo.create).not.toHaveBeenCalled();
@@ -1216,7 +1258,7 @@ describe('CopropiedadesService — comptableEmpresaId', () => {
       });
 
       const intento = service.create(
-        { nombre: 'X', comptableEmpresaId: ID },
+        { plan: 'A2', nombre: 'X', comptableEmpresaId: ID },
         ACTOR,
       );
 
@@ -1232,7 +1274,7 @@ describe('CopropiedadesService — comptableEmpresaId', () => {
       });
 
       const intento = service.create(
-        { nombre: 'X', comptableEmpresaId: ID },
+        { plan: 'A2', nombre: 'X', comptableEmpresaId: ID },
         ACTOR,
       );
 
@@ -1263,7 +1305,7 @@ describe('CopropiedadesService — comptableEmpresaId', () => {
         });
 
         const intento = service.create(
-          { nombre: 'X', comptableEmpresaId: ID },
+          { plan: 'A2', nombre: 'X', comptableEmpresaId: ID },
           ACTOR,
         );
 
@@ -1283,7 +1325,10 @@ describe('CopropiedadesService — comptableEmpresaId', () => {
       );
 
       await expect(
-        service.create({ nombre: 'X', comptableEmpresaId: ID }, ACTOR),
+        service.create(
+          { plan: 'A2', nombre: 'X', comptableEmpresaId: ID },
+          ACTOR,
+        ),
       ).rejects.toBeInstanceOf(ConflictException);
     });
   });
@@ -1365,7 +1410,7 @@ describe('CopropiedadesService — comptableEmpresaId', () => {
   });
 });
 
-describe('CopropiedadesService — modulosContratados', () => {
+describe('CopropiedadesService — plan', () => {
   const armar = (filas: unknown[], auditoria = mockAuditoria()) => {
     const modelo = modeloCon(filas);
     const service = new CopropiedadesService(
@@ -1383,53 +1428,39 @@ describe('CopropiedadesService — modulosContratados', () => {
     return { modelo, service, auditoria };
   };
 
-  it('actualizar guarda los módulos contratados', async () => {
+  it('actualizar guarda el plan y no escribe modulosContratados', async () => {
     const { modelo, service } = armar([documento()]);
 
-    await service.update(
-      'cop-1',
-      { modulosContratados: ['finanzas', 'administracion'] },
-      ACTOR,
-    );
+    await service.update('cop-1', { plan: 'A1' }, ACTOR);
 
-    expect(modelo.escrituras[0]).toEqual({
-      modulosContratados: ['finanzas', 'administracion'],
-    });
-  });
-
-  it('crear guarda los módulos contratados', async () => {
-    const { modelo, service } = armar([documento()]);
-
-    await service.create(
-      { nombre: 'Nueva', modulosContratados: ['administracion'] },
-      ACTOR,
-    );
-
-    expect(modelo.escrituras[0]).toMatchObject({
-      modulosContratados: ['administracion'],
-    });
-  });
-
-  it('un patch sin el campo no toca la licencia', async () => {
-    const { modelo, service } = armar([documento()]);
-
-    await service.update('cop-1', { ciudad: 'Medellín' }, ACTOR);
-
+    expect(modelo.escrituras[0]).toEqual({ plan: 'A1' });
     expect(modelo.escrituras[0]).not.toHaveProperty('modulosContratados');
   });
 
-  it('cambiar los módulos deja su propia entrada de auditoría con antes y después', async () => {
-    // Una licencia cambia lo que un edificio puede usar: no puede quedar
-    // enterrada en un "actualizó la copropiedad" genérico.
-    const { service, auditoria } = armar([
-      documento({ modulosContratados: ['finanzas'] }),
-    ]);
+  it('crear guarda el plan', async () => {
+    const { modelo, service } = armar([documento()]);
 
-    await service.update(
-      'cop-1',
-      { modulosContratados: ['finanzas', 'administracion'] },
-      ACTOR,
-    );
+    await service.create({ nombre: 'Nueva', plan: 'W0' }, ACTOR);
+
+    expect(modelo.escrituras[0]).toMatchObject({ plan: 'W0' });
+    expect(modelo.escrituras[0]).not.toHaveProperty('modulosContratados');
+  });
+
+  it('un patch sin el plan no lo escribe ni audita', async () => {
+    const { modelo, service, auditoria } = armar([documento()]);
+
+    await service.update('cop-1', { nombre: 'X' }, ACTOR);
+
+    expect(modelo.escrituras[0]).not.toHaveProperty('plan');
+    expect(auditoria.registrar).toHaveBeenCalledTimes(1);
+  });
+
+  it('cambiar el plan deja su propia entrada de auditoría con antes y después', async () => {
+    // Un plan cambia lo que un edificio puede usar: no puede quedar enterrado
+    // en un "actualizó la copropiedad" genérico.
+    const { service, auditoria } = armar([documento({ plan: 'A2' })]);
+
+    await service.update('cop-1', { plan: 'A1' }, ACTOR);
 
     expect(auditoria.registrar).toHaveBeenCalledTimes(2);
     expect(auditoria.registrar).toHaveBeenLastCalledWith({
@@ -1438,29 +1469,24 @@ describe('CopropiedadesService — modulosContratados', () => {
       accion: 'actualizar',
       entidadTipo: 'copropiedad',
       entidadId: 'cop-1',
-      entidadEtiqueta:
-        'Terrazas de Granada · módulos: finanzas → finanzas, administracion',
+      entidadEtiqueta: 'Terrazas de Granada · plan: A2 → A1',
     });
   });
 
-  it('reenviar los mismos módulos no genera una entrada extra', async () => {
-    const { service, auditoria } = armar([
-      documento({ modulosContratados: ['finanzas', 'administracion'] }),
-    ]);
+  it('reenviar el mismo plan no genera una entrada extra', async () => {
+    const { service, auditoria } = armar([documento({ plan: 'A1' })]);
 
-    await service.update(
-      'cop-1',
-      { modulosContratados: ['administracion', 'finanzas'] },
-      ACTOR,
-    );
+    await service.update('cop-1', { plan: 'A1' }, ACTOR);
 
     expect(auditoria.registrar).toHaveBeenCalledTimes(1);
   });
 
-  it('un documento legacy cuenta como solo Finanzas al comparar', async () => {
-    const { service, auditoria } = armar([documento()]);
+  it('un documento legacy solo-Finanzas guardado con A2 no audita: el plan efectivo no cambió', async () => {
+    const { service, auditoria } = armar([
+      documento({ modulosContratados: ['finanzas'] }),
+    ]);
 
-    await service.update('cop-1', { modulosContratados: ['finanzas'] }, ACTOR);
+    await service.update('cop-1', { plan: 'A2' }, ACTOR);
 
     expect(auditoria.registrar).toHaveBeenCalledTimes(1);
   });

@@ -2,6 +2,7 @@
 import { Types } from 'mongoose';
 import type { Copropiedad as CopropiedadContract } from '../../contracts';
 import { modulosEfectivos } from '../../common/licencia/modulos';
+import { planEfectivo } from '../../common/licencia/planes';
 import type { CopropiedadDocument } from '../../database/schemas/copropiedades/copropiedad.schema';
 
 /** The shape `entidadId` arrives in when the query populated it. */
@@ -59,5 +60,6 @@ export const toCopropiedad = (
   cuentaDevoluciones: doc.cuentaDevoluciones,
   cuentaNotasDebito: doc.cuentaNotasDebito,
   // Same reading as the access layer, so the screen shows what is enforced.
+  plan: planEfectivo(doc),
   modulosContratados: modulosEfectivos(doc),
 });

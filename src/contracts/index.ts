@@ -2129,12 +2129,21 @@ export interface Copropiedad {
    *  de cuentaContableCartera pero específico para ND. */
   cuentaNotasDebito: string | null;
   /**
-   * Product modules this coproperty has contracted (`finanzas`,
-   * `administracion`), at least one. Legacy documents without the key read as
-   * `['finanzas']`, the same rule the access layer applies. Editable only by a
-   * platform administrator (these routes are all behind `PlatformAdminGuard`).
+   * The commercial plan (the effective one: a legacy document without a
+   * stored plan derives it from its old module list). Editable only by a
+   * platform administrator.
    */
-  modulosContratados: Array<'finanzas' | 'administracion'>;
+  plan: 'W0' | 'W1' | 'A1' | 'A2' | 'A3';
+  /**
+   * Licence functions this coproperty holds (`finanzas`, `administracion`,
+   * `envio-pdf`, `envio-correo`), derived from its commercial plan (legacy
+   * documents without a plan derive it from the old two-module list).
+   * Editable only by a platform administrator (these routes are all behind
+   * `PlatformAdminGuard`).
+   */
+  modulosContratados: Array<
+    'finanzas' | 'administracion' | 'envio-pdf' | 'envio-correo'
+  >;
 }
 
 /* ── Conceptos de cobro ("Cargos") ─────────────────────────────────

@@ -35,11 +35,14 @@ import { EnvioFacturasService } from './envio-facturas.service';
  * residents is a decision of its own, so it is not folded into `create` (which
  * every billing clerk holds) or `update`.
  *
+ * Licence: the `envio-correo` function (plans A2 and A3), not `finanzas` alone:
+ * a coproperty on A1 issues invoices but has no e-mail send.
+ *
  * Residents never come through here: they read under `/portal/facturas`.
  */
 @Controller('envio-facturas')
 @UseGuards(FirebaseAuthGuard, PoliciesGuard)
-@Modulo('finanzas')
+@Modulo('envio-correo')
 export class EnvioFacturasController {
   constructor(
     private readonly envios: EnvioFacturasService,

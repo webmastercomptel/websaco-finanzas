@@ -10,20 +10,25 @@ const ID_VALIDO = '64b7f0c2a1d4e5f6a7b8c9d0';
 
 describe('CrearCopropiedadDto — websaco3CopropiedadId', () => {
   const validar = (plano: Record<string, unknown>) =>
-    validate(plainToInstance(CrearCopropiedadDto, plano));
+    validate(plainToInstance(CrearCopropiedadDto, { plan: 'A2', ...plano }));
 
   it('acepta un ObjectId de 24 hex', async () => {
-    expect(await validar({ websaco3CopropiedadId: ID_VALIDO })).toHaveLength(0);
+    expect(
+      await validar({ plan: 'A2', websaco3CopropiedadId: ID_VALIDO }),
+    ).toHaveLength(0);
   });
 
   it('acepta hex en mayúsculas', async () => {
     expect(
-      await validar({ websaco3CopropiedadId: ID_VALIDO.toUpperCase() }),
+      await validar({
+        plan: 'A2',
+        websaco3CopropiedadId: ID_VALIDO.toUpperCase(),
+      }),
     ).toHaveLength(0);
   });
 
   it('es opcional: el servicio decide cuándo hace falta', async () => {
-    expect(await validar({ nombre: 'X' })).toHaveLength(0);
+    expect(await validar({ plan: 'A2', nombre: 'X' })).toHaveLength(0);
   });
 
   it.each([
@@ -84,48 +89,47 @@ describe('CamposCopropiedadDto — comptableEmpresaId', () => {
   });
 });
 
-describe('CamposCopropiedadDto — modulosContratados', () => {
-  const validar = (plano: Record<string, unknown>) =>
+describe('CamposCopropiedadDto — plan', () => {
+  const validarEdicion = (plano: Record<string, unknown>) =>
     validate(plainToInstance(ActualizarCopropiedadDto, plano));
+  const validarCreacion = (plano: Record<string, unknown>) =>
+    validate(plainToInstance(CrearCopropiedadDto, plano));
 
-  it('acepta uno o los dos módulos del producto', async () => {
-    expect(await validar({ modulosContratados: ['finanzas'] })).toHaveLength(0);
-    expect(
-      await validar({ modulosContratados: ['administracion'] }),
-    ).toHaveLength(0);
-    expect(
-      await validar({ modulosContratados: ['finanzas', 'administracion'] }),
-    ).toHaveLength(0);
+  it('acepta un plan conocido', async () => {
+    expect(await validarEdicion({ plan: 'A2' })).toHaveLength(0);
+    expect(await validarCreacion({ plan: 'A2' })).toHaveLength(0);
   });
 
-  it('es opcional: un patch sin el campo no toca la licencia', async () => {
-    expect(await validar({ ciudad: 'Medellín' })).toHaveLength(0);
-  });
+  it('un plan desconocido da el mensaje en español', async () => {
+    const errores = await validarEdicion({ plan: 'X' });
 
-  it('modulosContratados vacío o desconocido es 400', async () => {
-    for (const valor of [
-      [],
-      ['inventado'],
-      ['finanzas', 'inventado'],
-      'finanzas',
-    ]) {
-      const errores = await validar({ modulosContratados: valor });
-      expect(errores).toHaveLength(1);
-      expect(errores[0].property).toBe('modulosContratados');
-    }
-  });
-
-  it('rechaza un módulo repetido', async () => {
-    const errores = await validar({
-      modulosContratados: ['finanzas', 'finanzas'],
-    });
     expect(errores).toHaveLength(1);
-  });
-
-  it('también se valida al crear', async () => {
-    const errores = await validate(
-      plainToInstance(CrearCopropiedadDto, { modulosContratados: [] }),
+    expect(errores[0].property).toBe('plan');
+    expect(Object.values(errores[0].constraints ?? {})).toContain(
+      'Plan desconocido: use W0, W1, A1, A2 o A3',
     );
+  });
+
+  it('es opcional al editar: un patch sin el campo no toca el plan', async () => {
+    expect(await validarEdicion({ ciudad: 'Medellín' })).toHaveLength(0);
+  });
+
+  it('es obligatorio al crear', async () => {
+    const errores = await validarCreacion({ nombre: 'X' });
+
     expect(errores).toHaveLength(1);
+    expect(errores[0].property).toBe('plan');
+  });
+
+  it('modulosContratados ya no es un campo del DTO (la whitelist lo rechaza)', async () => {
+    const errores = await validate(
+      plainToInstance(ActualizarCopropiedadDto, {
+        modulosContratados: ['finanzas'],
+      }),
+      { whitelist: true, forbidNonWhitelisted: true },
+    );
+
+    expect(errores).toHaveLength(1);
+    expect(errores[0].property).toBe('modulosContratados');
   });
 });

@@ -21,10 +21,10 @@ describe('CopropiedadesController.create', () => {
     };
     const controller = makeController(copropiedades);
 
-    await controller.create({ nombre: 'Granada' }, USER);
+    await controller.create({ nombre: 'Granada', plan: 'A2' }, USER);
 
     expect(copropiedades.create).toHaveBeenCalledWith(
-      { nombre: 'Granada' },
+      { nombre: 'Granada', plan: 'A2' },
       { accountId: 'account-real-1', nombre: 'Admin Real' },
     );
   });
@@ -36,10 +36,10 @@ describe('CopropiedadesController.create', () => {
     const controller = makeController(copropiedades);
     const userSinNombre: IRequestUser = { ...USER, nombre: undefined };
 
-    await controller.create({ nombre: 'Granada' }, userSinNombre);
+    await controller.create({ nombre: 'Granada', plan: 'A2' }, userSinNombre);
 
     expect(copropiedades.create).toHaveBeenCalledWith(
-      { nombre: 'Granada' },
+      { nombre: 'Granada', plan: 'A2' },
       { accountId: 'account-real-1', nombre: userSinNombre.email },
     );
   });
@@ -62,8 +62,8 @@ describe('CopropiedadesController.update', () => {
   });
 });
 
-describe('CopropiedadesController — solo plataforma cambia modulosContratados', () => {
-  it('solo plataforma cambia modulosContratados (403 para administrador de copropiedad)', () => {
+describe('CopropiedadesController — solo plataforma cambia el plan', () => {
+  it('solo plataforma cambia el plan (403 para administrador de copropiedad)', () => {
     // Las rutas de escritura viven bajo PlatformAdminGuard: se ejecuta el guard
     // REAL contra quien administra una copropiedad (cuenta con permisos, sin
     // bandera de plataforma).
@@ -105,15 +105,11 @@ describe('CopropiedadesController — solo plataforma cambia modulosContratados'
     const copropiedades = { update: jest.fn(() => Promise.resolve({})) };
     const controller = makeController(copropiedades);
 
-    await controller.update(
-      'cop-1',
-      { modulosContratados: ['finanzas'] },
-      USER,
-    );
+    await controller.update('cop-1', { plan: 'A1' }, USER);
 
     expect(copropiedades.update).toHaveBeenCalledWith(
       'cop-1',
-      { modulosContratados: ['finanzas'] },
+      { plan: 'A1' },
       expect.anything(),
     );
   });

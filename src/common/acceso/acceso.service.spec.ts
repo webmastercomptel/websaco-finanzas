@@ -359,7 +359,12 @@ describe('AccesoService módulos contratados', () => {
 
     const [resultado] = await service.copropiedadesDe(cuenta.toString());
 
-    expect(resultado.modulos).toEqual(['finanzas', 'administracion']);
+    expect(resultado.modulos).toEqual([
+      'administracion',
+      'envio-pdf',
+      'finanzas',
+      'envio-correo',
+    ]);
   });
 
   it('una copropiedad sin el campo es solo finanzas', async () => {
@@ -370,7 +375,7 @@ describe('AccesoService módulos contratados', () => {
 
     const [resultado] = await service.copropiedadesDe(cuenta.toString());
 
-    expect(resultado.modulos).toEqual(['finanzas']);
+    expect(resultado.modulos).toEqual(['finanzas', 'envio-correo']);
   });
 
   it('el administrador de plataforma recibe los módulos reales de cada copropiedad', async () => {
@@ -385,7 +390,7 @@ describe('AccesoService módulos contratados', () => {
 
     const [resultado] = await service.copropiedadesDe(cuenta.toString(), true);
 
-    expect(resultado.modulos).toEqual(['administracion']);
+    expect(resultado.modulos).toEqual(['administracion', 'envio-pdf']);
   });
 });
 
@@ -781,7 +786,7 @@ describe('AccesoService: el perfil no recorta permisos al leer', () => {
 
     const [resultado] = await service.copropiedadesDe(cuenta.toString());
 
-    expect(resultado.modulos).toEqual(['administracion']);
+    expect(resultado.modulos).toEqual(['administracion', 'envio-pdf']);
     expect(resultado.permissions).toEqual(['facturas.ver', 'pqr.ver']);
   });
 
@@ -1081,8 +1086,8 @@ describe('AccesoService residentes por dirección probada', () => {
     );
 
     expect(resultado.map((c) => [c.codigo, c.esResidente, c.modulos])).toEqual([
-      ['COP-A', true, ['finanzas']],
-      ['COP-B', true, ['administracion']],
+      ['COP-A', true, ['finanzas', 'envio-correo']],
+      ['COP-B', true, ['administracion', 'envio-pdf']],
     ]);
   });
 

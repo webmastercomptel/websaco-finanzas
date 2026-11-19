@@ -42,21 +42,23 @@ describe('toCopropiedad — websaco3CopropiedadId', () => {
   });
 });
 
-describe('toCopropiedad — modulosContratados', () => {
-  it('expone los módulos guardados', () => {
-    const doc = documento({
-      modulosContratados: ['finanzas', 'administracion'],
-    });
+describe('toCopropiedad — plan y modulosContratados', () => {
+  it('expone el plan guardado y sus funciones derivadas', () => {
+    const contrato = toCopropiedad(documento({ plan: 'W1' }));
 
-    expect(toCopropiedad(doc).modulosContratados).toEqual([
-      'finanzas',
+    expect(contrato.plan).toBe('W1');
+    expect(contrato.modulosContratados).toEqual([
       'administracion',
+      'envio-pdf',
     ]);
   });
 
-  it('un documento legacy sin la clave se lee como solo Finanzas', () => {
-    // Misma regla que el acceso (`modulosEfectivos`): lo que la pantalla
-    // muestra es lo que el servidor aplica.
-    expect(toCopropiedad(documento()).modulosContratados).toEqual(['finanzas']);
+  it('un documento legacy sin campos se lee como el plan A2', () => {
+    // Misma regla que el acceso: lo que la pantalla muestra es lo que el
+    // servidor aplica.
+    const contrato = toCopropiedad(documento());
+
+    expect(contrato.plan).toBe('A2');
+    expect(contrato.modulosContratados).toEqual(['finanzas', 'envio-correo']);
   });
 });

@@ -90,9 +90,9 @@ describe('FacturacionBloqueController — política de acceso', () => {
     expect(Reflect.getMetadata(HTTP_CODE_METADATA, prototipo.enviar)).toBe(200);
   });
 
-  it('declara el módulo administracion y los guards en orden (autenticación antes que políticas)', () => {
+  it('declara el módulo envio-pdf y los guards en orden (autenticación antes que políticas)', () => {
     expect(Reflect.getMetadata(MODULO_KEY, FacturacionBloqueController)).toBe(
-      'administracion',
+      'envio-pdf',
     );
     const guards = (
       Reflect.getMetadata(
@@ -132,9 +132,11 @@ describe('FacturacionBloqueController — acceso por claves de Finanzas', () => 
   const pasa = (
     handler: keyof FacturacionBloqueController,
     claves: string[],
-    modulos: Array<'finanzas' | 'administracion'> = [
+    modulos: IRequestUser['modulos'] = [
       'finanzas',
       'administracion',
+      'envio-pdf',
+      'envio-correo',
     ],
   ): boolean => {
     const user: IRequestUser = {
@@ -184,10 +186,30 @@ describe('FacturacionBloqueController — acceso por claves de Finanzas', () => 
     }
   });
 
-  it('sin la licencia de Administración la ruta responde 403 aunque tenga las claves', () => {
+  it('A1 (solo finanzas) responde 403 aunque tenga las claves', () => {
     expect(
       pasa('listar', ['facturas.crear', 'facturas.aprobar'], ['finanzas']),
     ).toBe(false);
+  });
+
+  it('W0 (solo administracion) responde 403 en GET /facturacion-bloque', () => {
+    expect(
+      pasa(
+        'listar',
+        ['facturas.crear', 'facturas.aprobar'],
+        ['administracion'],
+      ),
+    ).toBe(false);
+  });
+
+  it('W1 (administracion + envio-pdf) pasa', () => {
+    expect(
+      pasa(
+        'listar',
+        ['facturas.crear', 'facturas.aprobar'],
+        ['administracion', 'envio-pdf'],
+      ),
+    ).toBe(true);
   });
 });
 

@@ -34,6 +34,9 @@ import { FacturacionBloqueService } from './facturacion-bloque.service';
  * unit). TRANSITIONAL: this module is meant to be deleted whole when the native
  * invoice pipeline replaces it, so nothing outside imports it.
  *
+ * Licence: the `envio-pdf` function (plans W1 and A3), not `administracion`
+ * alone: a coproperty on W0 has Administración but not this module.
+ *
  * Every route is gated by a FINANZAS key on `Factura`, never an Administración
  * one: these PDFs are every unit's invoices and statements of account. The
  * profile does not matter: a `personal` team member who holds the invoice keys
@@ -53,7 +56,7 @@ import { FacturacionBloqueService } from './facturacion-bloque.service';
  */
 @Controller('facturacion-bloque')
 @UseGuards(FirebaseAuthGuard, PoliciesGuard)
-@Modulo('administracion')
+@Modulo('envio-pdf')
 export class FacturacionBloqueController {
   constructor(
     private readonly bloques: FacturacionBloqueService,

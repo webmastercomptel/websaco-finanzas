@@ -3,6 +3,7 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, SchemaTypes, Types } from 'mongoose';
 import { EntidadAdministradora } from '../entidades/entidad-administradora.schema';
 import { comoNombrePropio } from '../../../common/utils/nombre-propio';
+import { PLANES, type PlanComercial } from '../../../common/licencia/planes';
 
 export type CopropiedadDocument = HydratedDocument<Copropiedad>;
 
@@ -117,11 +118,18 @@ export class Copropiedad {
   usaGestionEdificios: boolean;
 
   /**
-   * Product modules this coproperty has contracted (`finanzas`,
-   * `administracion`). A commercial entitlement checked by `@Modulo()` on the
-   * routes of each module; permissions still decide what a person may do
-   * inside it. Legacy documents lack the key and read as `['finanzas']` (see
-   * `modulosEfectivos`), so adding it needs no migration.
+   * Commercial plan (W0..A3) from which the licence functions are derived
+   * (see `planEfectivo` / `modulosEfectivos`). Absent on documents created
+   * before plans existed: they derive it from `modulosContratados`, so adding
+   * the key needs no migration.
+   */
+  @Prop({ type: String, enum: PLANES, default: undefined })
+  plan?: PlanComercial;
+
+  /**
+   * LEGACY: the two-module licence that predates plans. Kept only as input of
+   * the plan derivation for documents with no `plan`; new writes go through
+   * `plan`. Legacy documents lack the key and read as plan A2.
    */
   @Prop({ type: [String], default: undefined })
   modulosContratados?: string[];

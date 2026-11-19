@@ -21,10 +21,10 @@ describe('FacturacionBloquePortalController — política de acceso', () => {
     ).toBe('portal/mis-documentos');
   });
 
-  it('declara el módulo administracion y los guards en orden: autenticación y luego el portal (nunca CASL)', () => {
+  it('declara el módulo envio-pdf y los guards en orden: autenticación y luego el portal (nunca CASL)', () => {
     expect(
       Reflect.getMetadata(MODULO_KEY, FacturacionBloquePortalController),
-    ).toBe('administracion');
+    ).toBe('envio-pdf');
     const guards = (
       Reflect.getMetadata(
         GUARDS_METADATA,

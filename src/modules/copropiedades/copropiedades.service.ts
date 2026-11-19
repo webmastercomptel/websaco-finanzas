@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import { modulosEfectivos } from '../../common/licencia/modulos';
+import { planEfectivo } from '../../common/licencia/planes';
 import {
   Copropiedad,
   CopropiedadDocument,
@@ -384,7 +384,7 @@ export class CopropiedadesService {
     const actual = await this.copropiedades
       .findById(id)
       .select(
-        'usaGestionEdificios websaco3CopropiedadId comptableEmpresaId modulosContratados',
+        'usaGestionEdificios websaco3CopropiedadId comptableEmpresaId plan modulosContratados',
       )
       .lean()
       .exec();
@@ -421,25 +421,21 @@ export class CopropiedadesService {
       entidadEtiqueta: actualizada.nombre,
     });
 
-    // A licence change gets its own entry, with before and after: it alters
-    // what a building can use, and a generic "updated" line would bury it.
-    // The audit vocabulary has no licence action, so the label carries it.
-    if (dto.modulosContratados !== undefined) {
-      const antes = modulosEfectivos(actual);
-      const despues = modulosEfectivos({
-        modulosContratados: dto.modulosContratados,
-      });
-      if (
-        antes.length !== despues.length ||
-        despues.some((m) => !antes.includes(m))
-      ) {
+    // A plan change gets its own entry, with before and after: it alters what
+    // a building can use, and a generic "updated" line would bury it. The audit
+    // vocabulary has no licence action, so the label carries it. The effective
+    // plan is compared, so saving a legacy document with the plan it already
+    // derives to is not a change.
+    if (dto.plan !== undefined) {
+      const antes = planEfectivo(actual);
+      if (antes !== dto.plan) {
         await this.auditoria.registrar({
           actorAccountId: actor.accountId,
           actorNombre: actor.nombre,
           accion: 'actualizar',
           entidadTipo: 'copropiedad',
           entidadId: actualizada._id.toString(),
-          entidadEtiqueta: `${actualizada.nombre} · módulos: ${antes.join(', ')} → ${despues.join(', ')}`,
+          entidadEtiqueta: `${actualizada.nombre} · plan: ${antes} → ${dto.plan}`,
         });
       }
     }
@@ -869,7 +865,7 @@ export class CopropiedadesService {
     set('email', dto.email);
     set('mostrarLogo', dto.mostrarLogo);
     set('usaGestionEdificios', dto.usaGestionEdificios);
-    set('modulosContratados', dto.modulosContratados);
+    set('plan', dto.plan);
     set('websaco3CopropiedadId', dto.websaco3CopropiedadId);
     set('comptableEmpresaId', dto.comptableEmpresaId);
     set('cuentaContableCartera', dto.cuentaContableCartera);
