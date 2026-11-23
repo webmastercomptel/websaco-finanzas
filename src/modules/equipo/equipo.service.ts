@@ -416,8 +416,13 @@ export class EquipoService {
     // Every key here is NEW (the "before" of a creation is empty, also when an
     // inactive row is reactivated: its old keys are replaced, never merged).
     exigirClavesConocidas(grant.permisos);
-    if (grant.permisos.length + grant.roleIds.length === 0) {
-      throw new BadRequestException('Indica al menos un rol o un permiso');
+    // A cargo (a role with no keys) alone grants nothing: some key is needed,
+    // direct or through a role that still carries keys.
+    if (
+      grant.permisos.length === 0 &&
+      this.efectivas([], grant.roleIds, concesion.clavesDeRol).length === 0
+    ) {
+      throw new BadRequestException('Indica al menos un permiso');
     }
     const cambio = exigirDelegacion(
       user,
@@ -659,8 +664,11 @@ export class EquipoService {
       const roleIds = concesion.roleIds ?? rolesActuales;
       // A key already stored travels back untouched; only NEW ones must exist.
       exigirClavesConocidas(permisos, permisosActuales);
-      if (permisos.length + roleIds.length === 0) {
-        throw new BadRequestException('Indica al menos un rol o un permiso');
+      if (
+        permisos.length === 0 &&
+        this.efectivas([], roleIds, concesion.clavesDeRol).length === 0
+      ) {
+        throw new BadRequestException('Indica al menos un permiso');
       }
       cambio = exigirDelegacion(
         user,

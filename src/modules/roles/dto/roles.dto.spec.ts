@@ -1,11 +1,6 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import {
-  MAX_CLAVES_ASIGNABLES,
-  PERMISOS_ADMINISTRACION,
-  PERMISOS_FINANZAS,
-} from '../../casl/permisos-catalogo';
 import { ActualizarRolDto, CrearRolDto } from './guardar-rol.dto';
 
 /** Same options as the global ValidationPipe in main.ts. */
@@ -21,54 +16,52 @@ const errores = async <T extends object>(
   ).map((e) => e.property);
 
 describe.each([
-  ['CrearRolDto', CrearRolDto, { nombre: 'Tesorería' }],
+  ['CrearRolDto', CrearRolDto, { nombre: 'Contador' }],
   ['ActualizarRolDto', ActualizarRolDto, {}],
-] as const)(
-  '%s — límite de claves derivado del catálogo',
-  (_nombre, clase, base) => {
-    const claveN = (n: number) =>
-      Array.from({ length: n }, (_, i) => `modulo${i}.ver`);
+] as const)('%s — un cargo es solo un nombre', (_nombre, clase, base) => {
+  it('acepta nombre, descripción y color', async () => {
+    expect(
+      await errores(clase, {
+        ...base,
+        nombre: 'Contador',
+        descripcion: 'Lleva la contabilidad',
+        color: '#64748b',
+      }),
+    ).toEqual([]);
+  });
 
-    it('acepta una petición con TODAS las claves ofrecidas más 17 `x.gestionar` que viajan de vuelta (S-D8.1)', async () => {
-      const permisos = [
-        ...PERMISOS_FINANZAS,
-        ...PERMISOS_ADMINISTRACION.map((p) => p.id),
-        ...Array.from({ length: 17 }, (_, i) => `legado${i}.gestionar`),
-      ];
-      expect(permisos.length).toBeLessThanOrEqual(MAX_CLAVES_ASIGNABLES);
+  it('rechaza `permisos`: un cargo no da ninguna llave', async () => {
+    expect(await errores(clase, { ...base, permisos: [] })).toContain(
+      'permisos',
+    );
+    expect(
+      await errores(clase, { ...base, permisos: ['tareas.ver'] }),
+    ).toContain('permisos');
+  });
 
-      expect(await errores(clase, { ...base, permisos })).toEqual([]);
-    });
+  it('rechaza `esPredeterminado`: ya no se marca ningún cargo al crear a alguien', async () => {
+    expect(await errores(clase, { ...base, esPredeterminado: true })).toContain(
+      'esPredeterminado',
+    );
+  });
 
-    it('el tope es MAX_CLAVES_ASIGNABLES (116 hoy): ese número cabe, uno más no (S-D8.2)', async () => {
-      expect(MAX_CLAVES_ASIGNABLES).toBe(116);
-      expect(
-        await errores(clase, {
-          ...base,
-          permisos: claveN(MAX_CLAVES_ASIGNABLES),
-        }),
-      ).toEqual([]);
-      expect(
-        await errores(clase, {
-          ...base,
-          permisos: claveN(MAX_CLAVES_ASIGNABLES + 1),
-        }),
-      ).toContain('permisos');
-    });
+  it('el nombre mide como mucho 80 caracteres y no puede ir vacío', async () => {
+    expect(await errores(clase, { ...base, nombre: 'a'.repeat(80) })).toEqual(
+      [],
+    );
+    expect(await errores(clase, { ...base, nombre: 'a'.repeat(81) })).toContain(
+      'nombre',
+    );
+    expect(await errores(clase, { ...base, nombre: '' })).toContain('nombre');
+  });
 
-    it('cada clave mide como mucho 80 caracteres, igual que en Equipo', async () => {
-      expect(
-        await errores(clase, { ...base, permisos: ['a'.repeat(80)] }),
-      ).toEqual([]);
-      expect(
-        await errores(clase, { ...base, permisos: ['a'.repeat(81)] }),
-      ).toContain('permisos');
-    });
+  it('el color debe ser un hexadecimal de seis dígitos', async () => {
+    expect(await errores(clase, { ...base, color: 'rojo' })).toContain('color');
+  });
+});
 
-    it('rechaza claves que no son texto', async () => {
-      expect(await errores(clase, { ...base, permisos: [1] })).toContain(
-        'permisos',
-      );
-    });
-  },
-);
+describe('CrearRolDto — el nombre es obligatorio', () => {
+  it('sin nombre no valida', async () => {
+    expect(await errores(CrearRolDto, {})).toContain('nombre');
+  });
+});

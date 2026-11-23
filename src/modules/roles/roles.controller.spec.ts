@@ -1,61 +1,48 @@
 import 'reflect-metadata';
-import {
-  CHECK_ABILITY_KEY,
-  MODULO_KEY,
-  type RequiredRule,
-} from '../casl/check-ability.decorator';
+import { MODULO_KEY } from '../casl/check-ability.decorator';
 import { guardDejaPasar } from '../casl/testing/politica-de-ruta';
-import { createAppAbility } from '../casl/casl-ability.constants';
-import { rulesFromPermissionKeys } from '../casl/permission-map';
 import type { IRequestUser } from '../../common/interfaces/request-user.interface';
 import { RolesController } from './roles.controller';
 import type { RolesService } from './roles.service';
 
-/** The rules a handler requires, as the policies guard reads them. */
-const requisitos = (handler: keyof RolesController): RequiredRule[] => {
-  const metodo: unknown = Reflect.get(RolesController.prototype, handler);
-  return Reflect.getMetadata(
-    CHECK_ABILITY_KEY,
-    metodo as object,
-  ) as RequiredRule[];
-};
-
-/** Whether a caller holding `claves` clears every rule of the handler. */
-const puede = (handler: keyof RolesController, claves: string[]): boolean => {
-  const habilidad = createAppAbility(rulesFromPermissionKeys(claves));
-  return requisitos(handler).every((r) => habilidad.can(r.action, r.subject));
-};
-
-describe('RolesController — permisos por ruta', () => {
-  it('las lecturas (listar roles y el catálogo) piden solo leer Rol', () => {
-    expect(requisitos('findAll')).toEqual([{ action: 'read', subject: 'Rol' }]);
-    expect(requisitos('permisos')).toEqual([
-      { action: 'read', subject: 'Rol' },
-    ]);
+/** Whether a caller holding `claves` clears the guards of a handler (licence aside). */
+const puede = (handler: keyof RolesController, claves: string[]): boolean =>
+  guardDejaPasar(RolesController, handler, claves, {
+    modulos: ['finanzas', 'administracion'],
   });
 
-  it('roles.ver abre las lecturas pero no las escrituras', () => {
+describe('RolesController — permisos por ruta (los cargos los maneja quien maneja el equipo)', () => {
+  it('listar los cargos lo abre roles.ver, usuarios.ver o gestionar documentos', () => {
     expect(puede('findAll', ['roles.ver'])).toBe(true);
-    expect(puede('permisos', ['roles.ver'])).toBe(true);
-    expect(puede('create', ['roles.ver'])).toBe(false);
-    expect(puede('update', ['roles.ver'])).toBe(false);
-    expect(puede('remove', ['roles.ver'])).toBe(false);
+    expect(puede('findAll', ['usuarios.ver'])).toBe(true);
+    expect(puede('findAll', ['documentos-administracion.gestionar'])).toBe(
+      true,
+    );
   });
 
-  it('roles.gestionar sigue abriendo todo', () => {
-    for (const ruta of [
-      'findAll',
-      'permisos',
-      'create',
-      'update',
-      'remove',
-    ] as const) {
+  it('solo ver documentos, o una clave ajena, no abre la lista', () => {
+    expect(puede('findAll', ['documentos-administracion.ver'])).toBe(false);
+    expect(puede('findAll', ['tareas.ver'])).toBe(false);
+  });
+
+  it('crear lo abre roles.gestionar, usuarios.crear o usuarios.editar', () => {
+    expect(puede('create', ['roles.gestionar'])).toBe(true);
+    expect(puede('create', ['usuarios.crear'])).toBe(true);
+    expect(puede('create', ['usuarios.editar'])).toBe(true);
+  });
+
+  it('editar y borrar los abre roles.gestionar o usuarios.editar, no usuarios.ver', () => {
+    for (const ruta of ['update', 'remove'] as const) {
       expect(puede(ruta, ['roles.gestionar'])).toBe(true);
+      expect(puede(ruta, ['usuarios.editar'])).toBe(true);
+      expect(puede(ruta, ['usuarios.ver'])).toBe(false);
+      expect(puede(ruta, ['roles.ver'])).toBe(false);
     }
   });
 
-  it('sin ninguna clave de roles no se abre nada', () => {
-    expect(puede('findAll', ['usuarios.ver'])).toBe(false);
+  it('el catálogo de claves sigue pidiendo leer Rol', () => {
+    expect(puede('permisos', ['roles.ver'])).toBe(true);
+    expect(puede('permisos', ['usuarios.ver'])).toBe(false);
   });
 });
 
@@ -75,7 +62,7 @@ describe('RolesController — quién actúa', () => {
 
   beforeEach(() => jest.clearAllMocks());
 
-  it('eliminar pasa quien actúa al servicio: el borrado de un rol se audita con su autor', async () => {
+  it('eliminar pasa quien actúa al servicio: el borrado de un cargo se audita con su autor', async () => {
     await controlador.remove('r', usuario);
 
     expect(servicio.remove).toHaveBeenCalledWith('r', usuario);
@@ -128,17 +115,6 @@ describe('RolesController — licencia: finanzas o administracion', () => {
     (ruta, clave) => {
       expect(
         guardDejaPasar(RolesController, ruta, [clave], { modulos: [] }),
-      ).toBe(false);
-    },
-  );
-
-  it.each(rutas)(
-    '%s sigue pidiendo la clave roles.*: con finanzas pero sin ella, 403',
-    (ruta) => {
-      expect(
-        guardDejaPasar(RolesController, ruta, ['usuarios.ver'], {
-          modulos: ['finanzas'],
-        }),
       ).toBe(false);
     },
   );

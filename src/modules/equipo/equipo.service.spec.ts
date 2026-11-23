@@ -745,7 +745,7 @@ describe('EquipoService.crear — el techo de privilegios', () => {
     ).resolves.toBeDefined();
   });
 
-  it('exige al menos un rol o permiso', async () => {
+  it('exige al menos un permiso, directo o por un rol que aún lleve claves', async () => {
     const m = montar();
     await expect(
       m.servicio.crear(CREAR, actor(['tareas.ver'])),
@@ -753,6 +753,31 @@ describe('EquipoService.crear — el techo de privilegios', () => {
     await expect(
       m.servicio.crear({ ...CREAR, permisos: [] }, actor(['tareas.ver'])),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('un cargo (rol sin claves) solo no es acceso: 400 «Indica al menos un permiso», sin crear nada', async () => {
+    const cargo = rol({ permisos: [] });
+    const m = montar({ roles: [cargo] });
+
+    await expect(
+      m.servicio.crear(
+        { ...CREAR, rolIds: [cargo._id.toString()] },
+        actor(['tareas.ver']),
+      ),
+    ).rejects.toThrow('Indica al menos un permiso');
+    expect(m.asignacionesModel.create).not.toHaveBeenCalled();
+  });
+
+  it('un cargo junto a un permiso directo sí se crea', async () => {
+    const cargo = rol({ permisos: [] });
+    const m = montar({ roles: [cargo] });
+
+    await expect(
+      m.servicio.crear(
+        { ...CREAR, rolIds: [cargo._id.toString()], permisos: ['tareas.ver'] },
+        actor(['tareas.ver']),
+      ),
+    ).resolves.toBeDefined();
   });
 
   it('el perfil creado es siempre personal, venga lo que venga en la petición', async () => {
