@@ -13,10 +13,12 @@ import {
   Anuncio,
   type AnuncioDocument,
 } from '../../database/schemas/administracion/anuncio.schema';
+import { AnunciosImagenService } from './anuncios-imagen.service';
 import {
   desdeActualizarDto,
   desdeCrearDto,
   toAnuncio,
+  type OpcionesAnuncio,
 } from './anuncios.mapper';
 import type { ActualizarAnuncioDto } from './dto/actualizar-anuncio.dto';
 import type { CrearAnuncioDto } from './dto/guardar-anuncio.dto';
@@ -56,7 +58,19 @@ export class AnunciosService {
     @InjectModel(Anuncio.name)
     private readonly anuncios: Model<AnuncioDocument>,
     private readonly tenant: TenantContextService,
+    private readonly imagenes: AnunciosImagenService,
   ) {}
+
+  /** The contract shape of a document, with the signed URL of its uploaded picture (if any). */
+  private async contrato(
+    doc: AnuncioDocument,
+    opciones: OpcionesAnuncio = {},
+  ): Promise<AnuncioContrato> {
+    return toAnuncio(doc, {
+      ...opciones,
+      ...(await this.imagenes.opcionesDe(doc)),
+    });
+  }
 
   /** A malformed id can never match: answer 404 instead of a cast error (500). */
   private validarId(id: string): void {
@@ -92,7 +106,9 @@ export class AnunciosService {
       .find(filtro)
       .sort({ createdAt: -1 })
       .exec();
-    return documentos.map((d) => toAnuncio(d, { incluirEntrega: true }));
+    return Promise.all(
+      documentos.map((d) => this.contrato(d, { incluirEntrega: true })),
+    );
   }
 
   /**
@@ -118,7 +134,7 @@ export class AnunciosService {
       .exec();
     // A caller with no account id never "liked" anything (fail closed).
     const cuentaId = user.accountId ?? '';
-    return documentos.map((d) => toAnuncio(d, { cuentaId }));
+    return Promise.all(documentos.map((d) => this.contrato(d, { cuentaId })));
   }
 
   /** Edits an announcement of the active coproperty (any state; the author stays). */
@@ -136,7 +152,7 @@ export class AnunciosService {
       )
       .exec();
     if (!documento) throw new NotFoundException(`Anuncio ${id} no encontrado`);
-    return toAnuncio(documento, { incluirEntrega: true });
+    return this.contrato(documento, { incluirEntrega: true });
   }
 
   /**
@@ -151,6 +167,10 @@ export class AnunciosService {
       .findOneAndDelete({ _id: id, copropiedadId })
       .exec();
     if (!documento) throw new NotFoundException(`Anuncio ${id} no encontrado`);
+    // Its picture is nobody's any more (best effort: a failure never fails the delete).
+    if (documento.imagenRuta) {
+      await this.imagenes.borrarObjeto(documento.imagenRuta);
+    }
     return { id };
   }
 
@@ -179,7 +199,7 @@ export class AnunciosService {
       .select(SIN_PROGRESO)
       .exec();
     if (!documento) throw new NotFoundException(`Anuncio ${id} no encontrado`);
-    return toAnuncio(documento, { cuentaId: cuenta.toString() });
+    return this.contrato(documento, { cuentaId: cuenta.toString() });
   }
 
   /**
@@ -211,7 +231,7 @@ export class AnunciosService {
       )
       .select(SIN_PROGRESO)
       .exec();
-    if (quito) return toAnuncio(quito, { cuentaId: cuenta.toString() });
+    if (quito) return this.contrato(quito, { cuentaId: cuenta.toString() });
 
     const puso = await this.anuncios
       .findOneAndUpdate(
@@ -221,13 +241,13 @@ export class AnunciosService {
       )
       .select(SIN_PROGRESO)
       .exec();
-    if (puso) return toAnuncio(puso, { cuentaId: cuenta.toString() });
+    if (puso) return this.contrato(puso, { cuentaId: cuenta.toString() });
 
     const existente = await this.anuncios
       .findOne(base)
       .select(SIN_PROGRESO)
       .exec();
     if (!existente) throw new NotFoundException(`Anuncio ${id} no encontrado`);
-    return toAnuncio(existente, { cuentaId: cuenta.toString() });
+    return this.contrato(existente, { cuentaId: cuenta.toString() });
   }
 }

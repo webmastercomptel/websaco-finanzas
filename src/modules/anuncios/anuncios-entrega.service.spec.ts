@@ -94,6 +94,7 @@ function montar(opciones: { correoConfigurado?: boolean } = {}) {
       .mockResolvedValue('https://app.test/auth/enlace?token=abc'),
   };
   const notificaciones = { crear: jest.fn().mockResolvedValue(true) };
+  const imagenes = { opcionesDe: jest.fn().mockResolvedValue({}) };
 
   const servicio = new AnunciosEntregaService(
     anuncios as never,
@@ -103,6 +104,7 @@ function montar(opciones: { correoConfigurado?: boolean } = {}) {
     correo as never,
     enlaces as never,
     notificaciones as never,
+    imagenes as never,
   );
 
   const llamadasUpdateOne = (): LlamadaUpdateOne[] =>

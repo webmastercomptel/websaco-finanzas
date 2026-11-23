@@ -3284,6 +3284,9 @@ export interface Espacio {
   aforo: number;
 }
 
+/** Response of step 1 of an announcement's image upload: same shape as a common area's. */
+export type ImagenAnuncioSubidaIniciada = ImagenZonaSubidaIniciada;
+
 /** Response of step 1 of a common area's image upload (signed write URL). */
 export interface ImagenZonaSubidaIniciada {
   uploadUrl: string;

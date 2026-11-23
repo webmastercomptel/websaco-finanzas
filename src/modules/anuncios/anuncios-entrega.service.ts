@@ -30,6 +30,7 @@ import {
   construirCorreoAnuncio,
   personalizarContenido,
 } from './anuncio-correo';
+import { AnunciosImagenService } from './anuncios-imagen.service';
 import { toAnuncio } from './anuncios.mapper';
 
 /**
@@ -101,6 +102,7 @@ export class AnunciosEntregaService {
     private readonly correo: CorreoService,
     private readonly enlaces: EnlaceAccesoService,
     private readonly notificaciones: NotificacionesService,
+    private readonly imagenes: AnunciosImagenService,
   ) {}
 
   /**
@@ -130,7 +132,10 @@ export class AnunciosEntregaService {
       .findOne({ _id: anuncio._id, copropiedadId })
       .exec();
     if (!actual) throw new NotFoundException(`Anuncio ${id} no encontrado`);
-    return toAnuncio(actual, { incluirEntrega: true });
+    return toAnuncio(actual, {
+      incluirEntrega: true,
+      ...(await this.imagenes.opcionesDe(actual)),
+    });
   }
 
   /**
