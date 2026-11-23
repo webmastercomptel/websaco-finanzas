@@ -11,6 +11,7 @@ import { CorreoHealthIndicator } from './correo.health';
 import { FrontendUrlHealthIndicator } from './frontend-url.health';
 import { IntegracionComptableHealthIndicator } from './integracion-comptable.health';
 import { PqrEstadosHealthIndicator } from './pqr-estados.health';
+import { CargosSinLlavesHealthIndicator } from './cargos-sin-llaves.health';
 
 @Controller('health')
 @Public()
@@ -23,6 +24,7 @@ export class HealthController {
     private correo: CorreoHealthIndicator,
     private frontendUrl: FrontendUrlHealthIndicator,
     private pqrEstados: PqrEstadosHealthIndicator,
+    private cargosSinLlaves: CargosSinLlavesHealthIndicator,
   ) {}
 
   /**
@@ -62,6 +64,7 @@ export class HealthController {
       () => this.correo.check('correo'),
       () => this.frontendUrl.check('frontend-url'),
       () => this.pqrEstados.check('pqr-estados'),
+      () => this.cargosSinLlaves.check('cargos-sin-llaves'),
     ]);
   }
 

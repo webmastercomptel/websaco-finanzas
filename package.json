@@ -27,7 +27,8 @@
     "limpiar:indices-ingles": "ts-node src/seed/limpiar-indices-ingles.ts",
     "sembrar:consecutivos": "ts-node src/seed/sembrar-consecutivos.ts",
     "revisar:claves-finanzas-latentes": "ts-node src/seed/claves-finanzas-latentes.ts",
-    "migrar:estados-pqr": "ts-node src/seed/migrar-estados-pqr.ts"
+    "migrar:estados-pqr": "ts-node src/seed/migrar-estados-pqr.ts",
+    "convertir:roles-en-cargos": "ts-node src/seed/convertir-roles-en-cargos.ts"
   },
   "dependencies": {
     "@casl/ability": "^7.0.1",

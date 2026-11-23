@@ -7,6 +7,7 @@ import { IntegracionComptableHealthIndicator } from './integracion-comptable.hea
 import { CorreoHealthIndicator } from './correo.health';
 import { FrontendUrlHealthIndicator } from './frontend-url.health';
 import { PqrEstadosHealthIndicator } from './pqr-estados.health';
+import { CargosSinLlavesHealthIndicator } from './cargos-sin-llaves.health';
 
 @Module({
   imports: [TerminusModule],
@@ -20,6 +21,8 @@ import { PqrEstadosHealthIndicator } from './pqr-estados.health';
     FrontendUrlHealthIndicator,
     // The Pqr model comes from the global DatabaseModule.
     PqrEstadosHealthIndicator,
+    // The Rol model comes from the global DatabaseModule too.
+    CargosSinLlavesHealthIndicator,
   ],
 })
 export class HealthModule {}
