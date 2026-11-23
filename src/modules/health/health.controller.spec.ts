@@ -7,6 +7,7 @@ import type { CorreoHealthIndicator } from './correo.health';
 import type { FrontendUrlHealthIndicator } from './frontend-url.health';
 import type { IntegracionComptableHealthIndicator } from './integracion-comptable.health';
 import type { PqrEstadosHealthIndicator } from './pqr-estados.health';
+import type { CargosSinLlavesHealthIndicator } from './cargos-sin-llaves.health';
 import type { RedisHealthIndicator } from './redis.health';
 
 describe('HealthController', () => {
@@ -19,6 +20,9 @@ describe('HealthController', () => {
   let correo: jest.Mocked<Pick<CorreoHealthIndicator, 'check'>>;
   let frontendUrl: jest.Mocked<Pick<FrontendUrlHealthIndicator, 'check'>>;
   let pqrEstados: jest.Mocked<Pick<PqrEstadosHealthIndicator, 'check'>>;
+  let cargosSinLlaves: jest.Mocked<
+    Pick<CargosSinLlavesHealthIndicator, 'check'>
+  >;
   let controller: HealthController;
 
   beforeEach(() => {
@@ -49,6 +53,12 @@ describe('HealthController', () => {
       check: jest.fn().mockResolvedValue({ 'pqr-estados': { status: 'up' } }),
     };
 
+    cargosSinLlaves = {
+      check: jest
+        .fn()
+        .mockResolvedValue({ 'cargos-sin-llaves': { status: 'up' } }),
+    };
+
     controller = new HealthController(
       health as unknown as HealthCheckService,
       mongoose as unknown as MongooseHealthIndicator,
@@ -57,6 +67,7 @@ describe('HealthController', () => {
       correo as unknown as CorreoHealthIndicator,
       frontendUrl as unknown as FrontendUrlHealthIndicator,
       pqrEstados as unknown as PqrEstadosHealthIndicator,
+      cargosSinLlaves as unknown as CargosSinLlavesHealthIndicator,
     );
   });
 
@@ -72,7 +83,7 @@ describe('HealthController', () => {
 
     expect(health.check).toHaveBeenCalledTimes(1);
     const checks = health.check.mock.calls[0][0] as Array<() => unknown>;
-    expect(checks).toHaveLength(6);
+    expect(checks).toHaveLength(7);
 
     await checks[0]();
     await checks[1]();
@@ -80,6 +91,7 @@ describe('HealthController', () => {
     await checks[3]();
     await checks[4]();
     await checks[5]();
+    await checks[6]();
     expect(mongoose.pingCheck).toHaveBeenCalledWith('mongodb');
     expect(redis.pingCheck).toHaveBeenCalledWith('redis');
     expect(integracionComptable.check).toHaveBeenCalledWith(
@@ -88,6 +100,7 @@ describe('HealthController', () => {
     expect(correo.check).toHaveBeenCalledWith('correo');
     expect(frontendUrl.check).toHaveBeenCalledWith('frontend-url');
     expect(pqrEstados.check).toHaveBeenCalledWith('pqr-estados');
+    expect(cargosSinLlaves.check).toHaveBeenCalledWith('cargos-sin-llaves');
   });
 
   it('el endpoint por defecto (el del HEALTHCHECK del Dockerfile) solo chequea Mongo y Redis: una config mala no se arregla reiniciando', async () => {

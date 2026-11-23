@@ -12,25 +12,29 @@ import {
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { FirebaseAuthGuard } from '../../common/guards/firebase-auth.guard';
 import type { IRequestUser } from '../../common/interfaces/request-user.interface';
-import { CheckAbility, ModuloAlguno } from '../casl/check-ability.decorator';
+import {
+  CheckAbility,
+  CheckAnyAbility,
+  ModuloAlguno,
+} from '../casl/check-ability.decorator';
 import { PoliciesGuard } from '../casl/policies.guard';
 import type { Permiso, Rol } from '../../contracts';
 import { ActualizarRolDto, CrearRolDto } from './dto/guardar-rol.dto';
 import { RolesService } from './roles.service';
 
 /**
- * Roles of the active coproperty: named bundles of permissions of any offered
- * module (Finanzas and Administración keys alike). Each verb asks for its own
- * action: `roles.ver` (read) opens the two reads and nothing else;
- * `roles.gestionar` (manage) covers all of them. Which keys a caller may put in
- * a role, or take out of one, is the delegation cap in the service ("you give
- * only what you hold"), not this controller's business; every write receives
- * the caller so it can be judged and audited. `GET /roles/permisos` still lists
- * the Administración catalog only; the Finanzas list is served by
- * `GET /catalogo-permisos/finanzas`.
+ * «Cargos» of the active coproperty, stored as roles: named labels that carry no
+ * permission (see `RolesService`). They are managed from the team screen, so
+ * whoever manages the team may manage them: the list is open to `roles.ver`,
+ * `usuarios.ver` or the Documentos folder manager (`documentos-administracion
+ * .gestionar`, who shares folders by cargo); creating, renaming and deleting
+ * is open to `roles.gestionar` or to whoever edits the team (`usuarios.crear`
+ * or `usuarios.editar`). No write moves a key, so no delegation cap is asked;
+ * every write receives the caller so it can be audited. `GET /roles/permisos`
+ * still lists the Administración catalog for the team grids; the Finanzas list
+ * is served by `GET /catalogo-permisos/finanzas`.
  *
- * Licence: either module opens the door (`@ModuloAlguno`), as for `/equipo`; the
- * `roles.*` keys are still required.
+ * Licence: either module opens the door (`@ModuloAlguno`), as for `/equipo`.
  */
 @Controller('roles')
 @UseGuards(FirebaseAuthGuard, PoliciesGuard)
@@ -39,7 +43,11 @@ export class RolesController {
   constructor(private readonly roles: RolesService) {}
 
   @Get()
-  @CheckAbility({ action: 'read', subject: 'Rol' })
+  @CheckAnyAbility(
+    { action: 'read', subject: 'Rol' },
+    { action: 'read', subject: 'Usuario' },
+    { action: 'manage', subject: 'Documento' },
+  )
   findAll(): Promise<Rol[]> {
     return this.roles.findAll();
   }
@@ -52,7 +60,11 @@ export class RolesController {
   }
 
   @Post()
-  @CheckAbility({ action: 'create', subject: 'Rol' })
+  @CheckAnyAbility(
+    { action: 'create', subject: 'Rol' },
+    { action: 'create', subject: 'Usuario' },
+    { action: 'update', subject: 'Usuario' },
+  )
   create(
     @Body() dto: CrearRolDto,
     @CurrentUser() user: IRequestUser,
@@ -61,7 +73,10 @@ export class RolesController {
   }
 
   @Patch(':id')
-  @CheckAbility({ action: 'update', subject: 'Rol' })
+  @CheckAnyAbility(
+    { action: 'update', subject: 'Rol' },
+    { action: 'update', subject: 'Usuario' },
+  )
   update(
     @Param('id') id: string,
     @Body() dto: ActualizarRolDto,
@@ -71,7 +86,10 @@ export class RolesController {
   }
 
   @Delete(':id')
-  @CheckAbility({ action: 'remove', subject: 'Rol' })
+  @CheckAnyAbility(
+    { action: 'remove', subject: 'Rol' },
+    { action: 'update', subject: 'Usuario' },
+  )
   remove(
     @Param('id') id: string,
     @CurrentUser() user: IRequestUser,

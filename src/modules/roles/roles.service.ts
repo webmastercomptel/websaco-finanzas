@@ -1,7 +1,6 @@
 // src/modules/roles/roles.service.ts
 import {
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -19,22 +18,12 @@ import {
   RolDocument,
 } from '../../database/schemas/administracion/rol.schema';
 import {
-  Account,
-  AccountDocument,
-} from '../../database/schemas/cuentas/account.schema';
-import {
   Asignacion,
   AsignacionDocument,
 } from '../../database/schemas/cuentas/asignacion.schema';
 import type { Permiso, Rol as RolContrato } from '../../contracts';
 import { AuditoriaService } from '../auditoria/auditoria.service';
-import {
-  cambioDeClaves,
-  exigirClavesConocidas,
-  exigirDelegacion,
-  type CambioDeClaves,
-} from '../casl/delegacion';
-import { filtroListaExacta } from '../casl/filtro-lista-exacta';
+import { cambioDeClaves, type CambioDeClaves } from '../casl/delegacion';
 import { PERMISOS_ADMINISTRACION } from '../casl/permisos-catalogo';
 import type { ActualizarRolDto, CrearRolDto } from './dto/guardar-rol.dto';
 import { toPermiso, toRol } from './roles.mapper';
@@ -42,26 +31,26 @@ import { toPermiso, toRol } from './roles.mapper';
 /** Mongo's duplicate-key error code. */
 const CLAVE_DUPLICADA = 11000;
 
+/** What a write that touches no permission key records as its `detalle`. */
+const SIN_CAMBIO_DE_CLAVES: CambioDeClaves = { agregadas: [], quitadas: [] };
+
 /**
- * Roles of the ACTIVE coproperty (the tenant comes from the request context,
- * never from the payload). Every lookup filters by id AND coproperty, so a role
- * of another building is a 404, not a leak.
+ * «Cargos» of the ACTIVE coproperty, stored as roles (the tenant comes from the
+ * request context, never from the payload). Every lookup filters by id AND
+ * coproperty, so a role of another building is a 404, not a leak.
  *
- * A role is a bundle of ANY offered keys, Finanzas and Administración alike, and
- * its writes are held to the same delegation cap as Equipo (`casl/delegacion`):
- * the caller must hold, by exact key, every key the write adds to or takes out
- * of the role; a platform admin is exempt from the cap, not from the catalog.
- * The cap is judged on the ROLE's keys and not fanned out to its holders: the
- * per-key rule answers the same for every holder. A key the role stores that is
- * not offered (a legacy `facturas.gestionar`) is never judged and travels back
- * untouched. Whether the coproperty contracted the key's module is not asked
- * here: a key of a module it lacks is stored and inert, and wakes up if the
- * module is contracted later.
+ * A role is a NAME and nothing else since 2026-11-23: it carries no permission
+ * key (the DTOs do not accept one and a new role is stored with none), so
+ * creating, renaming or deleting one changes nobody's access and needs no
+ * delegation cap. It is a label the team form picks as the person's cargo and
+ * the Documentos folder rules share by. Roles that still carry keys (data from
+ * before) keep granting them until `npm run convertir:roles-en-cargos`
+ * moves those keys onto their holders; this service never edits a stored key.
  *
- * Every write is audited (`entidadTipo: 'rol'`, with `detalle` = the keys the
- * cap judged), deletion included. The change and its entry are written in one
- * Mongo transaction (as `inmuebles-baja` does), so a failed audit write leaves
- * no change behind, and a refused request leaves no entry.
+ * Every write is audited (`entidadTipo: 'rol'`), deletion included. The change
+ * and its entry are written in one Mongo transaction (as `inmuebles-baja`
+ * does), so a failed audit write leaves no change behind, and a refused
+ * request leaves no entry.
  */
 @Injectable()
 export class RolesService {
@@ -73,15 +62,13 @@ export class RolesService {
     private readonly consecutivos: Model<ConsecutivoAdministracionDocument>,
     private readonly tenant: TenantContextService,
     private readonly auditoria: AuditoriaService,
-    @InjectModel(Account.name)
-    private readonly cuentas: Model<AccountDocument>,
     @InjectConnection() private readonly connection: Connection,
   ) {}
 
   /**
    * Same shape as the other transactional services: `withTransaction` may
    * re-run the callback on a transient error, so it must be safe to repeat (the
-   * writes below are keyed by id and, for the keys, conditional).
+   * writes below are keyed by id).
    */
   private async transaccion<T>(
     fn: (session: ClientSession) => Promise<T>,
@@ -119,7 +106,7 @@ export class RolesService {
       .exec();
   }
 
-  /** The audit entry of a role write; `detalle` is what the cap judged. */
+  /** The audit entry of a role write; `detalle` lists the keys it moved (none, but for a legacy delete). */
   private auditar(
     user: IRequestUser,
     accion: 'crear' | 'actualizar' | 'eliminar',
@@ -142,11 +129,8 @@ export class RolesService {
     );
   }
 
+  /** Creates a keyless role (a cargo): a name, an optional description and colour. */
   async create(dto: CrearRolDto, user: IRequestUser): Promise<RolContrato> {
-    const permisos = dto.permisos ?? [];
-    // 400 (a key that does not exist) before 403 (a key you do not hold).
-    exigirClavesConocidas(permisos);
-    const cambio = exigirDelegacion(user, [], permisos);
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const codigo = await this.siguienteCodigoDeRol(copropiedadId);
     let creado: RolDocument;
@@ -161,8 +145,8 @@ export class RolesService {
               nombre: dto.nombre,
               descripcion: dto.descripcion ?? '',
               ...(dto.color !== undefined && { color: dto.color }),
-              esPredeterminado: dto.esPredeterminado ?? false,
-              permisos,
+              esPredeterminado: false,
+              permisos: [],
             },
           ],
           { session },
@@ -172,14 +156,14 @@ export class RolesService {
           'crear',
           nuevo,
           copropiedadId,
-          cambio,
+          SIN_CAMBIO_DE_CLAVES,
           session,
         );
         return nuevo;
       });
     } catch (error: unknown) {
       if ((error as { code?: number }).code === CLAVE_DUPLICADA) {
-        throw new ConflictException('Ya existe un rol con ese nombre');
+        throw new ConflictException('Ya existe un cargo con ese nombre');
       }
       throw error;
     }
@@ -212,6 +196,7 @@ export class RolesService {
     return documentos.map((d) => toRol(d, porRol.get(d._id.toString()) ?? 0));
   }
 
+  /** Renames or re-describes a role; its stored keys, if any, are never touched here. */
   async update(
     id: string,
     dto: ActualizarRolDto,
@@ -221,51 +206,19 @@ export class RolesService {
       throw new NotFoundException(`Rol ${id} no encontrado`);
     }
     const copropiedadId = this.tenant.resolveCoPropertyId();
-    // Only a write that carries `permisos` touches keys: a rename, a colour or
-    // the default flag changes nobody's access, so it needs no cap and no
-    // condition on the stored keys.
-    let revisados: string[] | undefined;
-    let cambio: CambioDeClaves = { agregadas: [], quitadas: [] };
-    if (dto.permisos !== undefined) {
-      const actual = await this.roles
-        .findOne({ _id: id, copropiedadId })
-        .exec();
-      if (!actual) throw new NotFoundException(`Rol ${id} no encontrado`);
-      // The keys the check is made against: the write only applies while the
-      // role still has exactly them, so a concurrent edit cannot make this one
-      // silently drop a key its author could not have removed.
-      revisados = [...(actual.permisos ?? [])];
-      exigirClavesConocidas(dto.permisos, revisados);
-      cambio = exigirDelegacion(user, revisados, dto.permisos);
-      await this.exigirNoTenerElRol(user, copropiedadId, id);
-      if (cambio.agregadas.length > 0 || cambio.quitadas.length > 0) {
-        await this.exigirTitularesAdministrables(user, copropiedadId, id);
-      }
-    }
     const cambios: Record<string, unknown> = {};
     if (dto.nombre !== undefined) cambios.nombre = dto.nombre;
     if (dto.descripcion !== undefined) cambios.descripcion = dto.descripcion;
     if (dto.color !== undefined) cambios.color = dto.color;
-    if (dto.esPredeterminado !== undefined) {
-      cambios.esPredeterminado = dto.esPredeterminado;
-    }
-    if (dto.permisos !== undefined) cambios.permisos = dto.permisos;
 
     let documento: RolDocument | null;
     try {
       documento = await this.transaccion(async (session) => {
         const actualizado = await this.roles
-          .findOneAndUpdate(
-            {
-              _id: id,
-              copropiedadId,
-              ...(revisados !== undefined
-                ? filtroListaExacta('permisos', revisados)
-                : {}),
-            },
-            cambios,
-            { new: true, session },
-          )
+          .findOneAndUpdate({ _id: id, copropiedadId }, cambios, {
+            new: true,
+            session,
+          })
           .exec();
         // No match, no change, no entry: the refusal is decided below.
         if (actualizado) {
@@ -274,7 +227,7 @@ export class RolesService {
             'actualizar',
             actualizado,
             copropiedadId,
-            cambio,
+            SIN_CAMBIO_DE_CLAVES,
             session,
           );
         }
@@ -282,15 +235,9 @@ export class RolesService {
       });
     } catch (error: unknown) {
       if ((error as { code?: number }).code === CLAVE_DUPLICADA) {
-        throw new ConflictException('Ya existe un rol con ese nombre');
+        throw new ConflictException('Ya existe un cargo con ese nombre');
       }
       throw error;
-    }
-    if (!documento && revisados !== undefined) {
-      // It existed at the check, so what no longer matches is its keys.
-      throw new ConflictException(
-        'Otra persona cambió los permisos de este rol mientras lo editabas. Recarga y vuelve a intentarlo.',
-      );
     }
     if (!documento) throw new NotFoundException(`Rol ${id} no encontrado`);
 
@@ -298,80 +245,11 @@ export class RolesService {
   }
 
   /**
-   * Whoever holds a role may not rewrite its keys, even with the same list:
-   * they would be editing their own access. Renaming it is fine. A platform
-   * admin is exempt, as from every cap here.
-   */
-  private async exigirNoTenerElRol(
-    user: IRequestUser,
-    copropiedadId: Types.ObjectId,
-    id: string,
-  ): Promise<void> {
-    if (user.isPlatformAdmin) return;
-    if (!user.accountId || !Types.ObjectId.isValid(user.accountId)) return;
-    const loTiene = await this.asignaciones
-      .exists({
-        accountId: new Types.ObjectId(user.accountId),
-        copropiedadId,
-        roleIds: new Types.ObjectId(id),
-        estado: 'active',
-      })
-      .exec();
-    if (loTiene) {
-      throw new ForbiddenException(
-        'No puedes cambiar los permisos de un rol que tienes asignado',
-      );
-    }
-  }
-
-  /**
-   * The keys of a role reach every active holder, so changing them changes the
-   * access of rows the team screens must not touch: an `administrativo` row
-   * (only a platform admin edits those; a legacy one may still carry role ids,
-   * since nothing writes them on such a row any more) and any account of a
-   * platform admin.
-   * Refused when ANY active holder in this coproperty is one of them; a platform
-   * admin is exempt. Only called when the keys really change: a rename, or the
-   * same keys sent again, changes nobody's access.
-   */
-  private async exigirTitularesAdministrables(
-    user: IRequestUser,
-    copropiedadId: Types.ObjectId,
-    id: string,
-  ): Promise<void> {
-    if (user.isPlatformAdmin) return;
-    const titulares = await this.asignaciones
-      .find({ copropiedadId, roleIds: id, estado: 'active' })
-      .select({ perfil: 1, accountId: 1 })
-      .lean()
-      .exec();
-    // A legacy row with no `perfil` reads as `administrativo`.
-    const hayAdministrativo = titulares.some(
-      (titular) => (titular.perfil ?? 'administrativo') !== 'personal',
-    );
-    const deCuentaDePlataforma =
-      !hayAdministrativo &&
-      titulares.length > 0 &&
-      (await this.cuentas
-        .exists({
-          _id: { $in: titulares.map((titular) => titular.accountId) },
-          esAdministradorPlataforma: true,
-        })
-        .exec());
-    if (hayAdministrativo || deCuentaDePlataforma) {
-      throw new ForbiddenException(
-        'Este rol lo tiene una cuenta que se administra desde la plataforma: sus permisos no se pueden cambiar aquí',
-      );
-    }
-  }
-
-  /**
    * Physically removes a role of the active coproperty. Unlike a financial
    * document this may go (it is configuration, not a record anyone audits as a
    * balance), but not while somebody still holds it: removing it would silently
-   * take access away from them. With no holder it changes nobody's effective
-   * set, so it needs no key cap, but it is audited like any role write, with
-   * the keys it carried as `quitadas`.
+   * take its label (and, for a legacy role, its keys) away from them. It is
+   * audited like any role write, with the keys it still carried as `quitadas`.
    */
   async remove(id: string, user: IRequestUser): Promise<{ id: string }> {
     if (!Types.ObjectId.isValid(id)) {
@@ -383,7 +261,7 @@ export class RolesService {
 
     if ((await this.contarUsuarios(copropiedadId, id)) > 0) {
       throw new ConflictException(
-        'No se puede eliminar un rol con usuarios asignados',
+        'No se puede eliminar un cargo con personas asignadas',
       );
     }
     await this.transaccion(async (session) => {
@@ -403,9 +281,9 @@ export class RolesService {
   }
 
   /**
-   * The Administración permissions a role can bundle, for the editor. Kept as
-   * is on purpose: the Finanzas catalog is served by its own route, and a
-   * stored Finanzas key is validated by the cap, not by this list.
+   * The Administración permissions the team grids draw. Kept as is on purpose:
+   * the Finanzas catalog is served by its own route, and the grids fall back to
+   * a labelled mirror when the caller cannot read this one.
    */
   permisos(): Permiso[] {
     return PERMISOS_ADMINISTRACION.map(toPermiso);
