@@ -244,7 +244,7 @@ export class EnlaceFacturaService {
       const { copropiedadId } = enlace;
       const copropiedad = await this.copropiedades
         .findById(copropiedadId)
-        .select('estado modulosContratados')
+        .select('estado plan modulosContratados')
         .lean()
         .exec();
       if (

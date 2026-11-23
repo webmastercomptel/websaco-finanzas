@@ -3,7 +3,11 @@ import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
 import { FirebaseAuthGuard } from '../../common/guards/firebase-auth.guard';
 import { PoliciesGuard } from '../casl/policies.guard';
 import { CheckAbility } from '../casl/check-ability.decorator';
-import { Modulo } from '../casl/check-ability.decorator';
+import {
+  CheckAnyAbility,
+  Modulo,
+  ModuloAlguno,
+} from '../casl/check-ability.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { IRequestUser } from '../../common/interfaces/request-user.interface';
 import { TenantContextService } from '../../common/tenant/tenant-context.service';
@@ -26,15 +30,23 @@ import type { Copropiedad, CopropiedadResumen } from '../../contracts';
  */
 @Controller('mi-copropiedad')
 @UseGuards(FirebaseAuthGuard, PoliciesGuard)
-@Modulo('finanzas')
 export class MiCopropiedadController {
   constructor(
     private readonly copropiedades: CopropiedadesService,
     private readonly tenant: TenantContextService,
   ) {}
 
+  /**
+   * "Datos": open under either product (`@ModuloAlguno`) to whoever holds the
+   * Finanzas `Configuracion` read or the Administración `config.ver` key
+   * (subject `Config`) — platform admins pass as usual. Residents hold neither.
+   */
   @Get()
-  @CheckAbility({ action: 'read', subject: 'Configuracion' })
+  @ModuloAlguno('finanzas', 'administracion')
+  @CheckAnyAbility(
+    { action: 'read', subject: 'Configuracion' },
+    { action: 'read', subject: 'Config' },
+  )
   findOne(): Promise<Copropiedad> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     return this.copropiedades.findOne(copropiedadId.toString());
@@ -46,6 +58,7 @@ export class MiCopropiedadController {
    * when the active coproperty has no managing entity on file.
    */
   @Get('hermanas')
+  @Modulo('finanzas')
   @CheckAbility({ action: 'read', subject: 'Configuracion' })
   listarHermanas(): Promise<CopropiedadResumen[]> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
@@ -62,6 +75,7 @@ export class MiCopropiedadController {
    * their own cuentas/cargos/parámetros by hand — not `PlatformAdminGuard`.
    */
   @Post('copiar-configuracion')
+  @Modulo('finanzas')
   @CheckAbility({ action: 'update', subject: 'Configuracion' })
   copiarConfiguracion(
     @Body() dto: CopiarConfiguracionDto,

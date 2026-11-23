@@ -5,6 +5,7 @@ import { Reflector } from '@nestjs/core';
 import type { IRequestUser } from '../../common/interfaces/request-user.interface';
 import { CaslAbilityFactory } from '../casl/casl-ability.factory';
 import { PoliciesGuard } from '../casl/policies.guard';
+import { MODULO_KEY } from '../casl/check-ability.decorator';
 import { EnvioFacturasController } from './envio-facturas.controller';
 
 /** The handler by name, typed so reading it off the prototype is not an unbound method. */
@@ -37,7 +38,7 @@ const usuario = (
   email: 'ana@ejemplo.com',
   accountId: 'acc-1',
   copropiedadId: 'cop-1',
-  modulos: ['finanzas'],
+  modulos: ['finanzas', 'envio-correo'],
   permissions,
   ...over,
 });
@@ -83,8 +84,46 @@ describe('EnvioFacturasController — autorización', () => {
     },
   );
 
+  it('declara el módulo envio-correo', () => {
+    expect(Reflect.getMetadata(MODULO_KEY, EnvioFacturasController)).toBe(
+      'envio-correo',
+    );
+  });
+
   it.each(['listar', 'resumen', 'marcar', 'procesarPendientes'] as const)(
-    '%s con el módulo de Finanzas apagado responde 403 aunque tenga el permiso',
+    'A1 (solo finanzas) con facturas.aprobar recibe 403 en %s',
+    (ruta) => {
+      expect(() =>
+        guard.canActivate(
+          contexto(
+            ruta,
+            usuario(['facturas.ver', 'facturas.aprobar'], {
+              modulos: ['finanzas'],
+            }),
+          ),
+        ),
+      ).toThrow(ForbiddenException);
+    },
+  );
+
+  it.each(['listar', 'resumen', 'marcar', 'procesarPendientes'] as const)(
+    'A2 (finanzas + envio-correo) pasa en %s',
+    (ruta) => {
+      expect(
+        guard.canActivate(
+          contexto(
+            ruta,
+            usuario(['facturas.ver', 'facturas.aprobar'], {
+              modulos: ['finanzas', 'envio-correo'],
+            }),
+          ),
+        ),
+      ).toBe(true);
+    },
+  );
+
+  it.each(['listar', 'resumen', 'marcar', 'procesarPendientes'] as const)(
+    '%s con el módulo de envío por correo apagado responde 403 aunque tenga el permiso',
     (ruta) => {
       const permisos = ['facturas.ver', 'facturas.aprobar'];
 

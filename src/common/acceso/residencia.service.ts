@@ -207,7 +207,7 @@ export class ResidenciaService {
         },
         estado: 'active',
       })
-      .select('_id modulosContratados')
+      .select('_id plan modulosContratados')
       .lean()
       .exec();
 

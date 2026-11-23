@@ -16,13 +16,15 @@ import { FacturacionBloquePortalService } from './facturacion-bloque-portal.serv
  * have contracted the module) and deliberately NOT by CASL: residents carry no
  * permissions, and `PoliciesGuard` would lock out exactly the people this is for.
  *
+ * Licence: the `envio-pdf` function (plans W1 and A3).
+ *
  * Authorization is data-level and per unit (owner: invoices and statements of
  * account; tenant: invoices; receipts: never). There is no write route here and
  * must not be one.
  */
 @Controller('portal/mis-documentos')
 @UseGuards(FirebaseAuthGuard, PortalGuard)
-@Modulo('administracion')
+@Modulo('envio-pdf')
 export class FacturacionBloquePortalController {
   constructor(private readonly documentos: FacturacionBloquePortalService) {}
 

@@ -39,6 +39,7 @@ const usuario = (
   email: 'a@b.co',
   accountId: CUENTA.toString(),
   permissions,
+  modulos: ['administracion', 'envio-pdf'],
   ...extra,
 });
 
@@ -208,6 +209,28 @@ describe('BusquedaAdministracionService', () => {
       );
 
       expect(Object.keys(r)).toEqual(['documentos']);
+    });
+
+    it('facturas.crear sin la función envio-pdf (plan W0) no habilita facturasBloque ni consulta bloques', async () => {
+      const r = await service.buscar(
+        usuario([...TODOS], { modulos: ['administracion'] }),
+        { q: 'abc' },
+      );
+
+      expect(r).not.toHaveProperty('facturasBloque');
+      expect(m.bloques.find).not.toHaveBeenCalled();
+      expect(r.tareas).toEqual([]);
+    });
+
+    it('facturas.crear con envio-pdf (plan W1) sí habilita facturasBloque', async () => {
+      const r = await service.buscar(
+        usuario(['facturas.crear'], {
+          modulos: ['administracion', 'envio-pdf'],
+        }),
+        { q: 'abc' },
+      );
+
+      expect(Object.keys(r)).toEqual(['facturasBloque']);
     });
 
     it('los permisos financieros no abren nada aquí', async () => {

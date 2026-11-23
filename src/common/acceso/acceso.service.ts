@@ -434,7 +434,7 @@ export class AccesoService {
   private async todasLasCopropiedades(): Promise<AccesoCopropiedad[]> {
     const todas = await this.copropiedades
       .find({ estado: 'active' })
-      .select('_id codigo nombre modulosContratados')
+      .select('_id codigo nombre plan modulosContratados')
       .sort({ nombre: 1 })
       .lean()
       .exec();
@@ -486,7 +486,7 @@ export class AccesoService {
         _id: { $in: ids.map((id) => new Types.ObjectId(id)) },
         estado: 'active',
       })
-      .select('_id codigo nombre modulosContratados')
+      .select('_id codigo nombre plan modulosContratados')
       .sort({ nombre: 1 })
       .lean()
       .exec();
