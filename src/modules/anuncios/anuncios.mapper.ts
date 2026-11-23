@@ -12,6 +12,13 @@ export interface OpcionesAnuncio {
   cuentaId?: string;
   /** Staff only: the delivery progress. Residents never see who was notified. */
   incluirEntrega?: boolean;
+  /**
+   * The picture the caller may load: the signed read URL of an uploaded file
+   * (`null` when there is none or signing failed). The legacy free URL a draft
+   * from before may still store (`imagenUrl`) is NEVER returned: it would make
+   * every resident's browser request an arbitrary address.
+   */
+  imagen?: string | null;
 }
 
 /**
@@ -33,7 +40,7 @@ export const toAnuncio = (
     toIso(doc.publicadoEn) ??
     toIso((doc as unknown as { createdAt?: Date }).createdAt) ??
     '',
-  imagen: doc.imagenUrl,
+  imagen: opciones.imagen ?? null,
   destacado: doc.destacado,
   vistas: doc.vistas,
   likes: doc.meGustaIds.length,

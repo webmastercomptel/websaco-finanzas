@@ -13,13 +13,20 @@ import {
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { FirebaseAuthGuard } from '../../common/guards/firebase-auth.guard';
 import type { IRequestUser } from '../../common/interfaces/request-user.interface';
-import type { Anuncio } from '../../contracts';
-import { CheckAbility, Modulo } from '../casl/check-ability.decorator';
+import type { Anuncio, ImagenAnuncioSubidaIniciada } from '../../contracts';
+import {
+  CheckAbility,
+  CheckAnyAbility,
+  Modulo,
+} from '../casl/check-ability.decorator';
 import { PoliciesGuard } from '../casl/policies.guard';
 import { AnunciosEntregaService } from './anuncios-entrega.service';
+import { AnunciosImagenService } from './anuncios-imagen.service';
 import { AnunciosService } from './anuncios.service';
 import { ActualizarAnuncioDto } from './dto/actualizar-anuncio.dto';
+import { ConfirmarImagenAnuncioDto } from './dto/confirmar-imagen-anuncio.dto';
 import { CrearAnuncioDto } from './dto/guardar-anuncio.dto';
+import { IniciarSubidaImagenAnuncioDto } from './dto/iniciar-subida-imagen-anuncio.dto';
 import { ListarAnunciosDto } from './dto/listar-anuncios.dto';
 import { PublicarAnuncioDto } from './dto/publicar-anuncio.dto';
 
@@ -37,6 +44,7 @@ export class AnunciosController {
   constructor(
     private readonly anuncios: AnunciosService,
     private readonly entrega: AnunciosEntregaService,
+    private readonly imagenes: AnunciosImagenService,
   ) {}
 
   @Get()
@@ -67,6 +75,51 @@ export class AnunciosController {
   @CheckAbility({ action: 'remove', subject: 'Anuncio' })
   eliminar(@Param('id') id: string): Promise<{ id: string }> {
     return this.anuncios.eliminar(id);
+  }
+
+  /**
+   * Step 1 of the picture: signs a write URL (png, jpeg or webp, at most 5 MB).
+   * Whoever creates or edits announcements reaches it; the service narrows a
+   * creator who cannot edit to their own drafts.
+   */
+  @Post(':id/imagen')
+  @CheckAnyAbility(
+    { action: 'create', subject: 'Anuncio' },
+    { action: 'update', subject: 'Anuncio' },
+  )
+  iniciarImagen(
+    @Param('id') id: string,
+    @Body() dto: IniciarSubidaImagenAnuncioDto,
+    @CurrentUser() user: IRequestUser,
+  ): Promise<ImagenAnuncioSubidaIniciada> {
+    return this.imagenes.iniciar(id, dto, user);
+  }
+
+  /** Step 2: checks the uploaded object and stores it as the picture. */
+  @Patch(':id/imagen/confirmar')
+  @CheckAnyAbility(
+    { action: 'create', subject: 'Anuncio' },
+    { action: 'update', subject: 'Anuncio' },
+  )
+  confirmarImagen(
+    @Param('id') id: string,
+    @Body() dto: ConfirmarImagenAnuncioDto,
+    @CurrentUser() user: IRequestUser,
+  ): Promise<Anuncio> {
+    return this.imagenes.confirmar(id, dto.storagePath, user);
+  }
+
+  /** Removes the picture. */
+  @Delete(':id/imagen')
+  @CheckAnyAbility(
+    { action: 'create', subject: 'Anuncio' },
+    { action: 'update', subject: 'Anuncio' },
+  )
+  quitarImagen(
+    @Param('id') id: string,
+    @CurrentUser() user: IRequestUser,
+  ): Promise<Anuncio> {
+    return this.imagenes.quitar(id, user);
   }
 
   /**

@@ -42,6 +42,17 @@ describe('toAnuncio', () => {
     expect(resultado.entrega).toBeUndefined();
   });
 
+  it('`imagen` es solo la URL firmada de la imagen subida: sin ella (o si firmar falló) es null, y la URL libre de antes NUNCA sale', () => {
+    const vieja = doc({ imagenUrl: 'https://cdn.test/vieja.png' });
+
+    expect(toAnuncio(vieja).imagen).toBeNull();
+    expect(toAnuncio(vieja, { imagen: null }).imagen).toBeNull();
+    expect(toAnuncio(vieja, { imagen: 'https://firmada/x' }).imagen).toBe(
+      'https://firmada/x',
+    );
+    expect(JSON.stringify(toAnuncio(vieja))).not.toContain('cdn.test');
+  });
+
   it('marca likedByMe solo cuando se pasa la cuenta', () => {
     expect(toAnuncio(doc(), { cuentaId: CUENTA.toString() }).likedByMe).toBe(
       true,

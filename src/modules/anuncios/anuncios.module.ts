@@ -2,6 +2,7 @@
 import { Module } from '@nestjs/common';
 import { NotificacionesModule } from '../notificaciones/notificaciones.module';
 import { AnunciosEntregaService } from './anuncios-entrega.service';
+import { AnunciosImagenService } from './anuncios-imagen.service';
 import { AnunciosPortalController } from './anuncios-portal.controller';
 import { AnunciosController } from './anuncios.controller';
 import { AnunciosService } from './anuncios.service';
@@ -15,6 +16,6 @@ import { AnunciosService } from './anuncios.service';
 @Module({
   imports: [NotificacionesModule],
   controllers: [AnunciosController, AnunciosPortalController],
-  providers: [AnunciosService, AnunciosEntregaService],
+  providers: [AnunciosService, AnunciosEntregaService, AnunciosImagenService],
 })
 export class AnunciosModule {}

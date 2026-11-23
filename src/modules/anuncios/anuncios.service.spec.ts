@@ -80,8 +80,16 @@ function montar() {
   const tenant = {
     resolveCoPropertyId: jest.fn().mockReturnValue(COPROPIEDAD),
   };
-  const servicio = new AnunciosService(anuncios as never, tenant as never);
-  return { servicio, anuncios, tenant };
+  const imagenes = {
+    opcionesDe: jest.fn().mockResolvedValue({}),
+    borrarObjeto: jest.fn().mockResolvedValue(undefined),
+  };
+  const servicio = new AnunciosService(
+    anuncios as never,
+    tenant as never,
+    imagenes as never,
+  );
+  return { servicio, anuncios, tenant, imagenes };
 }
 
 describe('AnunciosService — crear', () => {
@@ -257,6 +265,55 @@ describe('AnunciosService — actualizar y eliminar', () => {
     await expect(servicio.eliminar(ANUNCIO.toString())).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('al eliminar borra la imagen subida; sin imagen subida no toca el almacenamiento', async () => {
+    const conImagen = montar();
+    conImagen.anuncios.findOneAndDelete.mockReturnValue(
+      consulta(anuncioDoc({ imagenRuta: 'anuncios/c/a/x.png' })),
+    );
+    await conImagen.servicio.eliminar(ANUNCIO.toString());
+    expect(conImagen.imagenes.borrarObjeto).toHaveBeenCalledWith(
+      'anuncios/c/a/x.png',
+    );
+
+    const sinImagen = montar();
+    await sinImagen.servicio.eliminar(ANUNCIO.toString());
+    expect(sinImagen.imagenes.borrarObjeto).not.toHaveBeenCalled();
+  });
+});
+
+describe('AnunciosService — la imagen subida llega como URL firmada', () => {
+  it('el listado del personal y el del residente piden la URL de cada anuncio y la ponen en `imagen`', async () => {
+    const doc = anuncioDoc({ imagenRuta: 'anuncios/c/a/x.png' });
+    const { servicio, anuncios, imagenes } = montar();
+    anuncios.find = jest.fn().mockReturnValue(consulta([doc]));
+    imagenes.opcionesDe.mockResolvedValue({
+      imagen: 'https://storage.example.com/firmada',
+    });
+
+    const [delPersonal] = await servicio.listar({});
+    const [delResidente] = await servicio.listarParaResidente(
+      {},
+      usuario(CUENTA),
+    );
+
+    expect(imagenes.opcionesDe).toHaveBeenCalledWith(doc);
+    expect(delPersonal.imagen).toBe('https://storage.example.com/firmada');
+    expect(delResidente.imagen).toBe('https://storage.example.com/firmada');
+  });
+
+  it('sin imagen subida `imagen` es null: la URL libre de antes no se devuelve', async () => {
+    const { servicio, anuncios } = montar();
+    anuncios.find = jest
+      .fn()
+      .mockReturnValue(
+        consulta([anuncioDoc({ imagenUrl: 'https://cdn.test/vieja.png' })]),
+      );
+
+    const [uno] = await servicio.listar({});
+
+    expect(uno.imagen).toBeNull();
   });
 });
 

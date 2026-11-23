@@ -77,8 +77,21 @@ export class Anuncio {
   @Prop({ default: '' })
   autor: string;
 
+  /**
+   * Legacy free https URL of a picture. Nothing sets it from the UI and it is
+   * NEVER returned by the API any more (it would make every resident's browser
+   * request an arbitrary address): since 2026-11-24 the only picture is the file
+   * uploaded to the bucket (`imagenRuta`).
+   */
   @Prop({ type: String, default: null })
   imagenUrl: string | null;
+
+  /**
+   * Object path of the uploaded picture (`anuncios/<copropiedad>/<anuncio>/...`),
+   * never a URL: readers get a short-lived signed one, minted on every read.
+   */
+  @Prop({ type: String, default: null })
+  imagenRuta: string | null;
 
   @Prop({ default: false })
   destacado: boolean;
