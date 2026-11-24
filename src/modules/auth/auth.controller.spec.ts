@@ -44,6 +44,18 @@ describe('AuthController.me', () => {
     });
   });
 
+  it('avisa si la persona aún debe crear su contraseña, y por defecto no', async () => {
+    const { servicio } = accesoQueDevuelve([]);
+    const controller = new AuthController(servicio);
+
+    await expect(
+      controller.me(user({ accountId: 'acc-1', debeCrearContrasena: true })),
+    ).resolves.toMatchObject({ debeCrearContrasena: true });
+    await expect(
+      controller.me(user({ accountId: 'acc-1' })),
+    ).resolves.toMatchObject({ debeCrearContrasena: false });
+  });
+
   it('devuelve nombre null cuando no hay uno', async () => {
     // El contrato promete `string | null`, no `undefined`: un campo ausente y
     // uno vacío se serializan distinto y el cliente tendría que distinguirlos.

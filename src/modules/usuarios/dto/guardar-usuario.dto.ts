@@ -46,7 +46,7 @@ export class CrearUsuarioDto {
 
   /** Firebase's own floor. Enforced here too so the error names the field. */
   @IsString()
-  @MinLength(6)
+  @MinLength(8)
   @MaxLength(72)
   password: string;
 
@@ -107,7 +107,7 @@ export class ActualizarUsuarioDto {
 
   @IsOptional()
   @IsString()
-  @MinLength(6)
+  @MinLength(8)
   @MaxLength(72)
   nuevaPassword?: string;
 }

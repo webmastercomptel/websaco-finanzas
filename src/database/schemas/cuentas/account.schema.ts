@@ -71,6 +71,17 @@ export class Account {
   /** The last successful portal sign-in link redeem; feeds Residentes' «Entró». */
   @Prop({ type: Date, default: null })
   ultimoIngresoPortalEn: Date | null;
+
+  /**
+   * The person still has to choose their own password. Set when an identity is
+   * created with a password nobody chose (a random one, or one an administrator
+   * typed to hand over) and when an administrator resets it; cleared by
+   * `POST /auth/contrasena`. `/auth/me` reports it and the app holds the person
+   * on a «crea tu contraseña» screen until it is cleared: it is a prompt to
+   * replace a password somebody else knows, not an authorization rule.
+   */
+  @Prop({ type: Boolean, default: false })
+  debeCrearContrasena: boolean;
 }
 
 export const AccountSchema = SchemaFactory.createForClass(Account);

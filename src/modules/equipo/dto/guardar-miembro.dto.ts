@@ -10,6 +10,7 @@ import {
   IsString,
   Matches,
   MaxLength,
+  MinLength,
 } from 'class-validator';
 import { MAX_CLAVES_ASIGNABLES } from '../../casl/permisos-catalogo';
 
@@ -28,9 +29,12 @@ const ID_HEX = /^[0-9a-f]{24}$/i;
  *
  * What it does NOT have is the point: no `perfil` (staff created here are always
  * `personal`), no `alcance`/`copropiedadId` (always this coproperty, taken from
- * the request context), no `esAdministradorPlataforma`, and no `password` (the
- * identity gets a random one nobody sees). The global `forbidNonWhitelisted`
- * pipe turns any of those into a 400 instead of ignoring them.
+ * the request context) and no `esAdministradorPlataforma`. The global
+ * `forbidNonWhitelisted` pipe turns any of those into a 400 instead of ignoring
+ * them. `password` is optional: without it the identity gets a random one nobody
+ * sees and the person gets in by the invitation link; with it, it is the
+ * temporary password an administrator hands over. Either way the person must
+ * choose their own at the first sign-in (`Account.debeCrearContrasena`).
  */
 export class CrearMiembroEquipoDto {
   @Transform(recortar)
@@ -62,6 +66,16 @@ export class CrearMiembroEquipoDto {
   @IsString({ each: true })
   @MaxLength(80, { each: true })
   permisos?: string[];
+
+  /**
+   * Temporary password to hand over (8 to 72 characters, never trimmed). Only for
+   * a NEW account: an existing one keeps its own.
+   */
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(72)
+  password?: string;
 
   /**
    * Explicit consent to attach an account that ALREADY exists for this email.
@@ -98,4 +112,16 @@ export class ActualizarMiembroEquipoDto {
   @IsString({ each: true })
   @MaxLength(80, { each: true })
   permisos?: string[];
+
+  /**
+   * Resets the person's password to this temporary one (8 to 72 characters, never
+   * trimmed); they must choose their own at the next sign-in. Allowed only for an
+   * account that is this building's alone, and under the same delegation cap as
+   * deactivating: whoever resets it could sign in as that person.
+   */
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  @MaxLength(72)
+  nuevaPassword?: string;
 }

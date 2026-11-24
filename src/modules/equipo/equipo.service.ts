@@ -64,6 +64,7 @@ interface AsignacionLean extends AsignacionEquipo {
 
 /** An account as this service reads it (always `.lean()`). */
 interface CuentaLean extends CuentaEquipo {
+  firebaseUid: string;
   _id: Types.ObjectId;
 }
 
@@ -117,6 +118,10 @@ const MENSAJE_ACCESO_CAMBIO =
  *
  * The invitation carries no password: see `construirCorreoInvitacion`.
  */
+/** A Firebase uid an administrator has not yet claimed (`pendiente:…`): nothing to reset. */
+const esIdentidadReal = (firebaseUid: string): boolean =>
+  !firebaseUid.startsWith('pendiente:');
+
 @Injectable()
 export class EquipoService {
   constructor(
@@ -460,13 +465,20 @@ export class EquipoService {
           'Esa cuenta está inactiva: solo la administración de la plataforma puede reactivarla',
         );
       }
+      if (dto.password !== undefined) {
+        throw new BadRequestException(
+          'Esa persona ya tiene cuenta: su contraseña no se define desde aquí',
+        );
+      }
       cuenta = existente;
     } else {
-      // Random and never shown: the person gets in through the invitation link
-      // and chooses their own password.
+      // Random and never shown (the person gets in through the invitation link),
+      // or the temporary one an administrator typed to hand over. Either way
+      // somebody else knows it, so the person must choose their own at the
+      // first sign-in.
       const { uid } = await this.firebaseUsuarios.crear({
         email,
-        password: randomBytes(32).toString('base64url'),
+        password: dto.password ?? randomBytes(32).toString('base64url'),
         nombre: dto.nombre,
       });
       try {
@@ -476,6 +488,7 @@ export class EquipoService {
           nombreCompleto: dto.nombre,
           esAdministradorPlataforma: false,
           estado: 'active',
+          debeCrearContrasena: true,
         });
       } catch (error: unknown) {
         this.relanzar(error);
@@ -684,7 +697,33 @@ export class EquipoService {
         ? dto.nombre
         : undefined;
     if (nombreNuevo !== undefined) {
-      await this.exigirCuentaExclusiva(asignacion);
+      await this.exigirCuentaExclusiva(asignacion, 'el nombre');
+    }
+
+    // Resetting a password is signing in as that person: the account must be this
+    // building's alone and the editor must hold every key the person has (the
+    // same cap as deactivating).
+    if (dto.nuevaPassword !== undefined) {
+      await this.exigirCuentaExclusiva(asignacion, 'la contraseña');
+      const clavesDeRol = await this.clavesDeRoles(
+        rolesActuales,
+        copropiedadId,
+      );
+      exigirDelegacion(
+        user,
+        this.efectivas(permisosActuales, rolesActuales, clavesDeRol),
+        [],
+        'No puedes cambiar la contraseña de alguien con permisos que tú no tienes',
+      );
+      if (!esIdentidadReal(cuenta.firebaseUid)) {
+        throw new ConflictException(
+          'Esa cuenta aún no ha ingresado: no tiene contraseña que restablecer',
+        );
+      }
+      await this.firebaseUsuarios.actualizarPassword(
+        cuenta.firebaseUid,
+        dto.nuevaPassword,
+      );
     }
 
     // Keys, name and audit entry are one unit: a refused or failed step undoes
@@ -712,13 +751,13 @@ export class EquipoService {
           throw new ConflictException(MENSAJE_ACCESO_CAMBIO);
         }
       }
-      if (nombreNuevo !== undefined) {
+      const cuentaSet: Record<string, unknown> = {
+        ...(nombreNuevo !== undefined && { nombreCompleto: nombreNuevo }),
+        ...(dto.nuevaPassword !== undefined && { debeCrearContrasena: true }),
+      };
+      if (Object.keys(cuentaSet).length > 0) {
         await this.cuentas
-          .updateOne(
-            { _id: cuenta._id },
-            { $set: { nombreCompleto: nombreNuevo } },
-            { session },
-          )
+          .updateOne({ _id: cuenta._id }, { $set: cuentaSet }, { session })
           .exec();
       }
       await this.auditoria.registrar(
@@ -747,6 +786,7 @@ export class EquipoService {
    */
   private async exigirCuentaExclusiva(
     asignacion: AsignacionLean,
+    que: 'el nombre' | 'la contraseña',
   ): Promise<void> {
     const otras = await this.asignaciones
       .exists({
@@ -756,7 +796,7 @@ export class EquipoService {
       .exec();
     if (otras) {
       throw new ConflictException(
-        'Esa cuenta se usa en otras copropiedades: el nombre se cambia desde la consola de la plataforma',
+        `Esa cuenta se usa en otras copropiedades: ${que} se cambia desde la consola de la plataforma`,
       );
     }
   }

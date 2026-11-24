@@ -63,6 +63,7 @@ import { PanelAdministracionModule } from './modules/panel-administracion/panel-
 import { EnvioFacturasModule } from './modules/envio-facturas/envio-facturas.module';
 import { FacturaPublicaModule } from './modules/factura-publica/factura-publica.module';
 import { IngresoPortalModule } from './modules/ingreso-portal/ingreso-portal.module';
+import { RestablecerContrasenaModule } from './modules/restablecer-contrasena/restablecer-contrasena.module';
 import { InterfazComptableModule } from './modules/interfaz-comptable/interfaz-comptable.module';
 
 /**
@@ -152,6 +153,7 @@ import { InterfazComptableModule } from './modules/interfaz-comptable/interfaz-c
     EnvioFacturasModule,
     FacturaPublicaModule,
     IngresoPortalModule,
+    RestablecerContrasenaModule,
   ],
   // Reports server-side failures when SENTRY_DSN is set (a no-op otherwise).
   providers: [{ provide: APP_FILTER, useClass: FiltroExcepcionesSentry }],

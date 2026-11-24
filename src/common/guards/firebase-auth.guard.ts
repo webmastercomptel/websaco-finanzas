@@ -148,6 +148,7 @@ export class FirebaseAuthGuard implements CanActivate {
       nombreCompleto: string;
       esAdministradorPlataforma: boolean;
       correoProbadoClave?: string | null;
+      debeCrearContrasena?: boolean;
     },
     request: Request,
   ): Promise<IRequestUser> {
@@ -159,6 +160,7 @@ export class FirebaseAuthGuard implements CanActivate {
       nombre: cuenta.nombreCompleto,
       isPlatformAdmin: cuenta.esAdministradorPlataforma,
       correoProbadoClave: cuenta.correoProbadoClave ?? null,
+      debeCrearContrasena: cuenta.debeCrearContrasena === true,
       permissions: [],
     };
 

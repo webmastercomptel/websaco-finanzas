@@ -2327,6 +2327,12 @@ export interface AuthMe {
    * says enough) and for a person with no active assignment.
    */
   alcance: 'copropiedad' | 'entidad' | null;
+  /**
+   * The person still has to choose their own password (an identity created with
+   * one nobody chose, or reset by an administrator): the app holds them on a
+   * «crea tu contraseña» screen that calls `POST /auth/contrasena`.
+   */
+  debeCrearContrasena: boolean;
 }
 
 /**
@@ -3758,6 +3764,8 @@ export interface MiembroEquipo {
    * platform console.
    */
   editable: boolean;
+  /** The person has not chosen their own password yet (see `AuthMe.debeCrearContrasena`). */
+  contrasenaPendiente: boolean;
 }
 
 /** Response of `POST /equipo`. */

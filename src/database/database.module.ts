@@ -190,6 +190,11 @@ import {
 } from './schemas/cuentas/enlace-ingreso.schema';
 
 import {
+  ReinicioContrasena,
+  ReinicioContrasenaSchema,
+} from './schemas/cuentas/reinicio-contrasena.schema';
+
+import {
   RevocacionPortal,
   RevocacionPortalSchema,
 } from './schemas/cuentas/revocacion-portal.schema';
@@ -278,6 +283,7 @@ const models = [
   { name: Rol.name, schema: RolSchema },
   { name: EnlaceAcceso.name, schema: EnlaceAccesoSchema },
   { name: EnlaceIngreso.name, schema: EnlaceIngresoSchema },
+  { name: ReinicioContrasena.name, schema: ReinicioContrasenaSchema },
   { name: RevocacionPortal.name, schema: RevocacionPortalSchema },
   {
     name: ConsecutivoAdministracion.name,

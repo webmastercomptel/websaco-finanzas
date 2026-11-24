@@ -96,7 +96,7 @@ describe('ActualizarUsuarioDto — solo la cuenta (REQ-X1)', () => {
         nombre: 'Ana P.',
         esAdministradorPlataforma: false,
         estado: 'inactivo',
-        nuevaPassword: 'otra123',
+        nuevaPassword: 'otra12345',
       }),
     ).toEqual([]);
     expect(await errores(ActualizarUsuarioDto, { nombre: 'Ana' })).toEqual([]);
@@ -118,9 +118,12 @@ describe('ActualizarUsuarioDto — solo la cuenta (REQ-X1)', () => {
     },
   );
 
-  it('`nuevaPassword` de 5 caracteres es 400 (S-X1.6)', async () => {
+  it('`nuevaPassword` de menos de 8 caracteres es 400 (la regla única de contraseñas) (S-X1.6)', async () => {
     expect(
-      await errores(ActualizarUsuarioDto, { nuevaPassword: '12345' }),
+      await errores(ActualizarUsuarioDto, { nuevaPassword: '1234567' }),
     ).toContain('nuevaPassword');
+    expect(
+      await errores(ActualizarUsuarioDto, { nuevaPassword: '12345678' }),
+    ).toEqual([]);
   });
 });
