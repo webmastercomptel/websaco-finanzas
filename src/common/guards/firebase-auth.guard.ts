@@ -161,6 +161,8 @@ export class FirebaseAuthGuard implements CanActivate {
       isPlatformAdmin: cuenta.esAdministradorPlataforma,
       correoProbadoClave: cuenta.correoProbadoClave ?? null,
       debeCrearContrasena: cuenta.debeCrearContrasena === true,
+      autenticadoEn:
+        typeof decoded.auth_time === 'number' ? decoded.auth_time : undefined,
       permissions: [],
     };
 
