@@ -375,6 +375,13 @@ describe('inventario de rutas', () => {
    * - auth/portal/canjear: the explicit redeem of that link; single purpose
    *   (token -> custom token or confirmation), rate-limited per IP and per
    *   token hash, one opaque 401 for every refusal.
+   * - auth/restablecer/solicitar: someone who forgot their password has no
+   *   session; single purpose (address in, e-mail out), rate-limited per IP, per
+   *   (address, source) and per account, and ONE 202 at a fixed time whatever the
+   *   address is (no enumeration).
+   * - auth/restablecer/confirmar: sets the new password with the e-mailed token;
+   *   single purpose, rate-limited per IP and per token hash, one opaque 401 for
+   *   every refusal, never opens a session.
    */
   it('las únicas rutas @Public son las justificadas', () => {
     const publicas: string[] = [];
@@ -404,6 +411,8 @@ describe('inventario de rutas', () => {
       'HealthController.ready',
       'IngresoPortalController.canjear',
       'IngresoPortalController.solicitar',
+      'RestablecerContrasenaController.confirmar',
+      'RestablecerContrasenaController.solicitar',
     ]);
   });
 });

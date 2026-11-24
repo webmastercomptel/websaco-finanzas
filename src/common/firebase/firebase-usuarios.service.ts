@@ -130,4 +130,12 @@ export class FirebaseUsuariosService {
   async actualizarPassword(uid: string, password: string): Promise<void> {
     await this.auth.updateUser(uid, { password });
   }
+
+  /**
+   * Ends every session of an identity (its refresh tokens): after a password
+   * reset by e-mail, whoever held the old one is signed out at their next refresh.
+   */
+  async revocarSesiones(uid: string): Promise<void> {
+    await this.auth.revokeRefreshTokens(uid);
+  }
 }
