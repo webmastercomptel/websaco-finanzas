@@ -26,6 +26,8 @@ export interface IRequestUser {
    * Account. Never exposed in an API response.
    */
   correoProbadoClave?: string | null;
+  /** `Account.debeCrearContrasena`: only surfaced by `/auth/me`. */
+  debeCrearContrasena?: boolean;
   /** Platform root: bypasses ability checks entirely. */
   isPlatformAdmin?: boolean;
   /** The active coproperty for this request (from X-CoProperty-Id). */

@@ -16,6 +16,7 @@ export interface CuentaEquipo {
   email: string;
   esAdministradorPlataforma: boolean;
   estado: 'active' | 'inactive';
+  debeCrearContrasena?: boolean;
 }
 
 /**
@@ -52,5 +53,6 @@ export const toMiembroEquipo = (
     permisos: asignacion.permisos,
     esAdministradorPlataforma: cuenta.esAdministradorPlataforma,
     editable: perfil === 'personal' && !cuenta.esAdministradorPlataforma,
+    contrasenaPendiente: cuenta.debeCrearContrasena === true,
   };
 };

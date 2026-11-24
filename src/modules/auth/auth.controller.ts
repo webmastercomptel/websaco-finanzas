@@ -64,6 +64,7 @@ export class AuthController {
         rolNombre: c.rolNombre ?? null,
       })),
       alcance,
+      debeCrearContrasena: user.debeCrearContrasena === true,
     };
   }
 }

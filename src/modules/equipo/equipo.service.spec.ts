@@ -31,6 +31,7 @@ interface AsignacionFake {
 interface CuentaFake {
   _id: Types.ObjectId;
   firebaseUid: string;
+  debeCrearContrasena?: boolean;
   email: string;
   nombreCompleto: string;
   esAdministradorPlataforma: boolean;
@@ -2273,5 +2274,165 @@ describe('EquipoService — el cambio y su entrada de auditoría van en una sola
     await m.servicio.desactivar(a._id.toString(), caller());
 
     expect(m.conexion.startSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('EquipoService — la contraseña del colaborador', () => {
+  const TEMPORAL = 'Temporal-1234';
+  const caller = (extra: string[] = []) =>
+    actor(['usuarios.crear', 'tareas.ver', 'anuncios.ver', ...extra]);
+
+  it('al crear con contraseña, la identidad nace con ELLA y la cuenta queda por crear la suya', async () => {
+    const m = montar();
+
+    const r = await m.servicio.crear(
+      { ...CREAR, permisos: ['tareas.ver'], password: TEMPORAL },
+      caller(),
+    );
+
+    expect(m.firebase.crear).toHaveBeenCalledWith(
+      expect.objectContaining({ password: TEMPORAL }),
+    );
+    expect(m.cuentasModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ debeCrearContrasena: true }),
+    );
+    expect(r.miembro.contrasenaPendiente).toBe(true);
+  });
+
+  it('sin contraseña sigue siendo una aleatoria que nadie ve, y también queda por crear', async () => {
+    const m = montar();
+
+    await m.servicio.crear({ ...CREAR, permisos: ['tareas.ver'] }, caller());
+
+    const { password } = m.firebase.crear.mock.calls[0][0];
+    expect(password).not.toBe(TEMPORAL);
+    expect(password.length).toBeGreaterThanOrEqual(32);
+    expect(m.cuentasModel.create).toHaveBeenCalledWith(
+      expect.objectContaining({ debeCrearContrasena: true }),
+    );
+  });
+
+  it('la contraseña no aparece en el correo ni en la auditoría', async () => {
+    const m = montar();
+
+    await m.servicio.crear(
+      { ...CREAR, permisos: ['tareas.ver'], password: TEMPORAL },
+      caller(),
+    );
+
+    expect(JSON.stringify(m.enviados)).not.toContain(TEMPORAL);
+    expect(JSON.stringify(m.auditoria.registrar.mock.calls)).not.toContain(
+      TEMPORAL,
+    );
+  });
+
+  it('con una cuenta que ya existe, una contraseña es 400 y no toca nada', async () => {
+    const c = cuenta({ email: 'nuevo@correo.co' });
+    const m = montar({ cuentas: [c] });
+
+    await expect(
+      m.servicio.crear(
+        {
+          ...CREAR,
+          permisos: ['tareas.ver'],
+          vincularExistente: true,
+          password: TEMPORAL,
+        },
+        caller(),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+
+    expect(m.firebase.crear).not.toHaveBeenCalled();
+    expect(m.firebase.actualizarPassword).not.toHaveBeenCalled();
+    expect(m.asignacionesModel.create).not.toHaveBeenCalled();
+  });
+
+  it('restablecerla pone la temporal en la identidad, deja la cuenta por crear la suya y audita', async () => {
+    const c = cuenta();
+    const a = asignacion(c._id);
+    const m = montar({ cuentas: [c], asignaciones: [a] });
+
+    const r = await m.servicio.actualizar(
+      a._id.toString(),
+      { nuevaPassword: TEMPORAL },
+      caller(),
+    );
+
+    expect(m.firebase.actualizarPassword).toHaveBeenCalledWith(
+      'uid-x',
+      TEMPORAL,
+    );
+    expect(c.debeCrearContrasena).toBe(true);
+    expect(r.contrasenaPendiente).toBe(true);
+    expect(m.auditoria.registrar).toHaveBeenCalledWith(
+      expect.objectContaining({ accion: 'actualizar', entidadTipo: 'usuario' }),
+      expect.anything(),
+    );
+    expect(JSON.stringify(m.auditoria.registrar.mock.calls)).not.toContain(
+      TEMPORAL,
+    );
+  });
+
+  it('restablecerla a alguien con permisos que el editor no tiene es 403 y no toca la identidad', async () => {
+    const c = cuenta();
+    const a = asignacion(c._id, { permisos: ['tareas.ver', 'facturas.ver'] });
+    const m = montar({ cuentas: [c], asignaciones: [a] });
+
+    await expect(
+      m.servicio.actualizar(
+        a._id.toString(),
+        { nuevaPassword: TEMPORAL },
+        caller(),
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(m.firebase.actualizarPassword).not.toHaveBeenCalled();
+    expect(c.debeCrearContrasena).toBeUndefined();
+  });
+
+  it('restablecerla de una cuenta que se usa en otra copropiedad es 409', async () => {
+    const c = cuenta();
+    const a = asignacion(c._id);
+    const otraObra = asignacion(c._id, { copropiedadId: OTRA_COP });
+    const m = montar({ cuentas: [c], asignaciones: [a, otraObra] });
+
+    await expect(
+      m.servicio.actualizar(
+        a._id.toString(),
+        { nuevaPassword: TEMPORAL },
+        caller(),
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(m.firebase.actualizarPassword).not.toHaveBeenCalled();
+  });
+
+  it('una cuenta sin identidad reclamada (pendiente:) no tiene contraseña que restablecer (409)', async () => {
+    const c = cuenta({ firebaseUid: 'pendiente:persona@correo.co' });
+    const a = asignacion(c._id);
+    const m = montar({ cuentas: [c], asignaciones: [a] });
+
+    await expect(
+      m.servicio.actualizar(
+        a._id.toString(),
+        { nuevaPassword: TEMPORAL },
+        caller(),
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+
+    expect(m.firebase.actualizarPassword).not.toHaveBeenCalled();
+  });
+
+  it('nadie restablece su propia contraseña por aquí', async () => {
+    const c = cuenta();
+    const a = asignacion(c._id);
+    const m = montar({ cuentas: [c], asignaciones: [a] });
+    const yo = { ...caller(), accountId: c._id.toString() };
+
+    await expect(
+      m.servicio.actualizar(a._id.toString(), { nuevaPassword: TEMPORAL }, yo),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(m.firebase.actualizarPassword).not.toHaveBeenCalled();
   });
 });

@@ -148,18 +148,18 @@ describe.each([
       ];
       expect(permisos.length).toBeLessThanOrEqual(MAX_CLAVES_ASIGNABLES);
 
-      expect(await errores(clase, { ...base, permisos })).toEqual([]);
+      expect(await errores<object>(clase, { ...base, permisos })).toEqual([]);
     });
 
     it('el tope es MAX_CLAVES_ASIGNABLES: ese número cabe, uno más no (S-D8.2)', async () => {
       expect(
-        await errores(clase, {
+        await errores<object>(clase, {
           ...base,
           permisos: claveN(MAX_CLAVES_ASIGNABLES),
         }),
       ).toEqual([]);
       expect(
-        await errores(clase, {
+        await errores<object>(clase, {
           ...base,
           permisos: claveN(MAX_CLAVES_ASIGNABLES + 1),
         }),
@@ -168,8 +168,35 @@ describe.each([
 
     it('sigue limitando la longitud de cada clave a 80', async () => {
       expect(
-        await errores(clase, { ...base, permisos: ['a'.repeat(81)] }),
+        await errores<object>(clase, { ...base, permisos: ['a'.repeat(81)] }),
       ).toContain('permisos');
     });
   },
 );
+
+describe('contraseña temporal del colaborador', () => {
+  it('Crear acepta una `password` de 8 a 72 y rechaza una corta', async () => {
+    expect(
+      await errores(CrearMiembroEquipoDto, {
+        ...valido,
+        password: 'Temporal-1',
+      }),
+    ).toEqual([]);
+    expect(
+      await errores(CrearMiembroEquipoDto, { ...valido, password: 'corta' }),
+    ).toContain('password');
+  });
+
+  it('Actualizar acepta `nuevaPassword` de 8 a 72 y rechaza una larga', async () => {
+    expect(
+      await errores(ActualizarMiembroEquipoDto, {
+        nuevaPassword: 'Temporal-1',
+      }),
+    ).toEqual([]);
+    expect(
+      await errores(ActualizarMiembroEquipoDto, {
+        nuevaPassword: 'a'.repeat(73),
+      }),
+    ).toContain('nuevaPassword');
+  });
+});
