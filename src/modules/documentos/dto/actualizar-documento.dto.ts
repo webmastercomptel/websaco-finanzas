@@ -21,10 +21,13 @@ export class ActualizarDocumentoDto {
   @IsOptional()
   etiquetas?: string[];
 
-  /** Slug of the folder to move the document into. */
+  /**
+   * Slug of the folder to move the document into; `null` moves it to the ROOT of the
+   * library (only whoever manages documents may, as for any root file).
+   */
   @IsString()
   @IsNotEmpty()
   @MaxLength(120)
   @IsOptional()
-  carpeta?: string;
+  carpeta?: string | null;
 }

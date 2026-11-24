@@ -130,7 +130,10 @@ export class CarpetasService {
         tamanoBytes: number;
         actualizado: Date;
       }>([
-        { $match: { copropiedadId, estado: 'listo' } },
+        // Files at the ROOT (no folder) belong to no folder's statistics.
+        {
+          $match: { copropiedadId, estado: 'listo', carpetaId: { $ne: null } },
+        },
         {
           $group: {
             _id: '$carpetaId',

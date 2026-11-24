@@ -30,11 +30,15 @@ export class CrearDocumentoDto {
   @MaxLength(127)
   mimeType: string;
 
-  /** Slug of the destination folder. */
+  /**
+   * Slug of the destination folder. Absent (or `null`) uploads to the ROOT of the
+   * library, which only whoever manages documents may do.
+   */
+  @IsOptional()
   @IsString()
   @IsNotEmpty()
   @MaxLength(120)
-  carpeta: string;
+  carpeta?: string | null;
 
   @IsInt()
   @Min(1)

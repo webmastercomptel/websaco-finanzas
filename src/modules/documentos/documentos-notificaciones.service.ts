@@ -138,6 +138,8 @@ export class DocumentosNotificacionesService {
     copropiedadId: Types.ObjectId,
   ): Promise<void> {
     try {
+      // A root file has no folder rules, so nobody is notified.
+      if (!archivo.carpetaId) return;
       const carpeta = mapa.get(archivo.carpetaId.toString());
       if (!carpeta) return;
       const subidoPor = archivo.subidoPorId?.toString();

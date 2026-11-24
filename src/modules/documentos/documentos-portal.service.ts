@@ -207,7 +207,8 @@ export class DocumentosPortalService {
       .sort({ updatedAt: -1 })
       .exec();
     return archivos.map((a) => {
-      const id = a.carpetaId.toString();
+      // The query only matches files in readable folders, so a root file never gets here.
+      const id = a.carpetaId?.toString() ?? '';
       return toArchivo(
         a,
         mapa.get(id)?.slug ?? '',
@@ -233,7 +234,8 @@ export class DocumentosPortalService {
     const archivo = await this.archivos
       .findOne({ _id: id, copropiedadId, estado: 'listo' })
       .exec();
-    const carpeta = archivo
+    // A root file (no folder) is never a resident's: it follows the private default.
+    const carpeta = archivo?.carpetaId
       ? mapa.get(archivo.carpetaId.toString())
       : undefined;
     if (
