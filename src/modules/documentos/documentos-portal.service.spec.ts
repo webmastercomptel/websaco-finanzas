@@ -347,6 +347,20 @@ describe('DocumentosPortalService.descargar', () => {
     expect(almacen.firmarLectura).not.toHaveBeenCalled();
   });
 
+  it('un archivo de la raíz (sin carpeta) es 404 para el residente: nunca es suyo', async () => {
+    const { servicio, archivos, almacen } = montar([
+      'propietario',
+      'arrendatario',
+    ]);
+    archivos.findOne.mockReturnValue(
+      consulta(archivoDoc(null as unknown as Types.ObjectId)),
+    );
+    await expect(
+      servicio.descargar(new Types.ObjectId().toString(), user),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(almacen.firmarLectura).not.toHaveBeenCalled();
+  });
+
   it('un archivo de una carpeta solo-personal es 404 incluso para propietarios', async () => {
     const { servicio, archivos, almacen } = montar(['propietario']);
     archivos.findOne.mockReturnValue(consulta(archivoDoc(SOLO_STAFF._id)));

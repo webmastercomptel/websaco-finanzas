@@ -47,7 +47,8 @@ export interface FilaDocumentoBusqueda {
   _id: Types.ObjectId;
   nombre: string;
   categoria?: string;
-  carpetaId: Types.ObjectId;
+  /** `null` for a file at the root of the library. */
+  carpetaId: Types.ObjectId | null;
 }
 export interface FilaZonaBusqueda {
   _id: Types.ObjectId;
@@ -109,14 +110,17 @@ export const toResultadoMantenimiento = (f: FilaMantenimientoBusqueda) =>
 export const toResultadoActividad = (f: FilaActividadBusqueda) =>
   hit('actividad', f._id, f.titulo, fragmento(f.descripcion), '/actividades');
 
-/** `slug` is the folder's, so the screen opens the right folder before the file. */
+/**
+ * `slug` is the folder's, so the screen opens the right folder before the file; a file
+ * at the root (no folder) opens the library's root.
+ */
 export const toResultadoDocumento = (f: FilaDocumentoBusqueda, slug: string) =>
   hit(
     'documento',
     f._id,
     f.nombre,
     fragmento(f.categoria),
-    `/documentos?carpeta=${encodeURIComponent(slug)}`,
+    slug ? `/documentos?carpeta=${encodeURIComponent(slug)}` : '/documentos',
   );
 
 export const toResultadoZona = (f: FilaZonaBusqueda) =>

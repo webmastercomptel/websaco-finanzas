@@ -170,12 +170,31 @@ describe('CrearDocumentoDto', () => {
     ).toContain('tamanoBytes');
   });
 
-  it('exige nombre y carpeta', async () => {
+  it('exige nombre; la carpeta es opcional (sin ella el archivo va a la raíz)', async () => {
     const res = await invalidas(CrearDocumentoDto, {
       mimeType: valido.mimeType,
       tamanoBytes: 1,
     });
-    expect(res).toEqual(expect.arrayContaining(['nombre', 'carpeta']));
+    expect(res).toContain('nombre');
+    expect(res).not.toContain('carpeta');
+    expect(
+      await invalidas(CrearDocumentoDto, { ...valido, carpeta: undefined }),
+    ).toEqual([]);
+    expect(
+      await invalidas(CrearDocumentoDto, { ...valido, carpeta: null }),
+    ).toEqual([]);
+  });
+
+  it('una carpeta presente no puede ir vacía ni pasar de 120 caracteres', async () => {
+    expect(
+      await invalidas(CrearDocumentoDto, { ...valido, carpeta: '' }),
+    ).toContain('carpeta');
+    expect(
+      await invalidas(CrearDocumentoDto, {
+        ...valido,
+        carpeta: 'x'.repeat(121),
+      }),
+    ).toContain('carpeta');
   });
 
   it('limita etiquetas y su longitud', async () => {

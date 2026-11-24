@@ -86,12 +86,40 @@ export class DocumentosService {
     }
   }
 
-  /** The folder a file sits in, from the map; a dangling folder means no access. */
+  /**
+   * The folder a file sits in, from the map; a dangling folder means no access.
+   * A ROOT file has none (`carpetaId` is null).
+   */
   private carpetaDe(
     archivo: ArchivoDocumentoDocument,
     mapa: MapaCarpetas,
   ): CarpetaDocumentoDocument | undefined {
-    return mapa.get(archivo.carpetaId.toString());
+    return archivo.carpetaId
+      ? mapa.get(archivo.carpetaId.toString())
+      : undefined;
+  }
+
+  /**
+   * Access to ONE file. A root file follows no folder rules: only whoever manages
+   * documents reaches it (the private default). Every other file follows its folder.
+   */
+  private exigirAccesoAlArchivo(
+    archivo: ArchivoDocumentoDocument,
+    actor: ActorDocumentos,
+    mapa: MapaCarpetas,
+    necesita: 'leer' | 'escribir',
+  ): void {
+    if (!archivo.carpetaId) {
+      if (!actor.gestiona) {
+        throw new ForbiddenException(
+          necesita === 'leer'
+            ? 'No tenés acceso a este documento'
+            : 'No tenés permiso para modificar este documento',
+        );
+      }
+      return;
+    }
+    this.exigirAcceso(this.carpetaDe(archivo, mapa), actor, mapa, necesita);
   }
 
   private exigirAcceso(
@@ -117,6 +145,8 @@ export class DocumentosService {
     archivo: ArchivoDocumentoDocument,
     mapa: MapaCarpetas,
   ): ArchivoAdministracion {
+    // A root file has no folder: empty slug and location.
+    if (!archivo.carpetaId) return toArchivo(archivo, '', '');
     const id = archivo.carpetaId.toString();
     return toArchivo(
       archivo,
@@ -128,7 +158,8 @@ export class DocumentosService {
   /**
    * Confirmed files in the folders the caller may read (pending uploads are
    * never listed). A specific folder the caller cannot read is a 403; with no
-   * folder given the result is limited to the readable ones.
+   * folder given the result is limited to the readable ones, plus the files at the
+   * ROOT of the library when the caller manages documents.
    */
   async listar(
     filtros: ListarDocumentosDto,
@@ -153,10 +184,13 @@ export class DocumentosService {
         .map((c) => c._id);
     }
 
+    const sinCarpeta = !filtros.carpeta || filtros.carpeta === 'todos';
     const filtro: Record<string, unknown> = {
       copropiedadId,
       estado: 'listo',
-      carpetaId: { $in: carpetaIds },
+      ...(sinCarpeta && actor.gestiona
+        ? { $or: [{ carpetaId: { $in: carpetaIds } }, { carpetaId: null }] }
+        : { carpetaId: { $in: carpetaIds } }),
     };
     if (filtros.q) filtro.nombre = new RegExp(escapeRegex(filtros.q), 'i');
 
@@ -170,7 +204,8 @@ export class DocumentosService {
   /**
    * Library usage of the coproperty (confirmed files only), counted over the
    * folders the caller may read — counts and sizes of a private folder are
-   * information about it too. The quota is the coproperty's.
+   * information about it too — plus the root files when the caller manages
+   * documents. The quota is the coproperty's.
    */
   async estadisticas(user: IRequestUser): Promise<EstadisticasArchivos> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
@@ -187,7 +222,14 @@ export class DocumentosService {
           $match: {
             copropiedadId,
             estado: 'listo',
-            carpetaId: { $in: carpetaIds },
+            ...(actor.gestiona
+              ? {
+                  $or: [
+                    { carpetaId: { $in: carpetaIds } },
+                    { carpetaId: null },
+                  ],
+                }
+              : { carpetaId: { $in: carpetaIds } }),
           },
         },
         {
@@ -210,7 +252,8 @@ export class DocumentosService {
    * Step 1: registers the file as `pendiente` (the backend owns the storage
    * path) and signs a write URL pinned to the declared content type. Folder
    * existence and permission come first, so nobody learns the limits of a
-   * folder they cannot write to.
+   * folder they cannot write to. Without a folder the file goes to the ROOT of the
+   * library, which only whoever manages documents may do.
    */
   async iniciar(
     dto: CrearDocumentoDto,
@@ -221,10 +264,18 @@ export class DocumentosService {
       this.actores.deSolicitud(user),
       this.carpetas.cargarMapa(copropiedadId),
     ]);
-    const carpeta = this.carpetas.resolverPorSlug(mapa, dto.carpeta);
-    if (!this.carpetas.accesoDe(carpeta, actor, mapa).puedeEscribir) {
+    let carpetaId: Types.ObjectId | null = null;
+    if (dto.carpeta) {
+      const carpeta = this.carpetas.resolverPorSlug(mapa, dto.carpeta);
+      if (!this.carpetas.accesoDe(carpeta, actor, mapa).puedeEscribir) {
+        throw new ForbiddenException(
+          'No tenés permiso para subir archivos a esta carpeta',
+        );
+      }
+      carpetaId = carpeta._id;
+    } else if (!actor.gestiona) {
       throw new ForbiddenException(
-        'No tenés permiso para subir archivos a esta carpeta',
+        'Solo quien gestiona documentos puede subir archivos a la raíz',
       );
     }
     if (dto.tamanoBytes > TAMANO_MAXIMO_DOCUMENTO_BYTES) {
@@ -238,7 +289,7 @@ export class DocumentosService {
     );
     const creado = await new this.archivos({
       copropiedadId,
-      carpetaId: carpeta._id,
+      carpetaId,
       codigo,
       nombre: dto.nombre,
       mimeType: dto.mimeType,
@@ -287,7 +338,7 @@ export class DocumentosService {
       .findOne({ _id: id, copropiedadId })
       .exec();
     if (!archivo) throw new NotFoundException(`Documento ${id} no encontrado`);
-    this.exigirAcceso(this.carpetaDe(archivo, mapa), actor, mapa, 'escribir');
+    this.exigirAccesoAlArchivo(archivo, actor, mapa, 'escribir');
     if (archivo.estado !== 'pendiente') {
       throw new ConflictException('El documento ya fue confirmado');
     }
@@ -335,12 +386,15 @@ export class DocumentosService {
       throw new ConflictException('El documento ya fue confirmado');
     }
 
-    await this.notificaciones.notificarNuevo(
-      confirmado,
-      mapa,
-      this.carpetas.rutaTexto(confirmado.carpetaId.toString(), mapa),
-      copropiedadId,
-    );
+    // A root file reaches nobody but whoever manages documents: nothing to announce.
+    if (confirmado.carpetaId) {
+      await this.notificaciones.notificarNuevo(
+        confirmado,
+        mapa,
+        this.carpetas.rutaTexto(confirmado.carpetaId.toString(), mapa),
+        copropiedadId,
+      );
+    }
     return this.aContrato(confirmado, mapa);
   }
 
@@ -356,7 +410,7 @@ export class DocumentosService {
       .findOne({ _id: id, copropiedadId })
       .exec();
     if (!archivo) throw new NotFoundException(`Documento ${id} no encontrado`);
-    this.exigirAcceso(this.carpetaDe(archivo, mapa), actor, mapa, 'leer');
+    this.exigirAccesoAlArchivo(archivo, actor, mapa, 'leer');
     if (!archivo.rutaAlmacenamiento || archivo.estado !== 'listo') {
       throw new ConflictException('El documento no tiene archivo');
     }
@@ -370,7 +424,8 @@ export class DocumentosService {
 
   /**
    * Edits featured flag, tags and/or folder. Needs write access on the current
-   * folder and, when moving, on the target folder too.
+   * folder and, when moving, on the target folder too. A root file (or a move TO
+   * the root, `carpeta: null`) needs `gestionar`.
    */
   async actualizar(
     id: string,
@@ -388,12 +443,19 @@ export class DocumentosService {
       .exec();
     if (!existente)
       throw new NotFoundException(`Documento ${id} no encontrado`);
-    this.exigirAcceso(this.carpetaDe(existente, mapa), actor, mapa, 'escribir');
+    this.exigirAccesoAlArchivo(existente, actor, mapa, 'escribir');
 
     const cambios: Record<string, unknown> = {};
     if (dto.destacado !== undefined) cambios.destacado = dto.destacado;
     if (dto.etiquetas !== undefined) cambios.etiquetas = dto.etiquetas;
-    if (dto.carpeta !== undefined) {
+    if (dto.carpeta === null) {
+      if (!actor.gestiona) {
+        throw new ForbiddenException(
+          'Solo quien gestiona documentos puede dejar archivos en la raíz',
+        );
+      }
+      cambios.carpetaId = null;
+    } else if (dto.carpeta !== undefined) {
       const destino = this.carpetas.resolverPorSlug(mapa, dto.carpeta);
       this.exigirAcceso(destino, actor, mapa, 'escribir');
       cambios.carpetaId = destino._id;

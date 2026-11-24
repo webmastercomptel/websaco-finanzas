@@ -534,13 +534,39 @@ describe('DocumentosService.listar', () => {
     });
   });
 
-  it('quien gestiona consulta todas las carpetas', async () => {
+  it('quien gestiona consulta todas las carpetas Y los archivos de la raíz', async () => {
     const { servicio, archivos } = montar(actor([], true));
     await servicio.listar({ carpeta: 'todos' }, user);
     const filtro = (archivos.find.mock.calls as unknown[][])[0][0] as {
-      carpetaId: { $in: Types.ObjectId[] };
+      $or: Array<{ carpetaId: { $in: Types.ObjectId[] } | null }>;
     };
-    expect(filtro.carpetaId.$in).toHaveLength(2);
+    expect(filtro.$or).toHaveLength(2);
+    expect(
+      (filtro.$or[0].carpetaId as { $in: Types.ObjectId[] }).$in,
+    ).toHaveLength(2);
+    expect(filtro.$or[1]).toEqual({ carpetaId: null });
+  });
+
+  it('quien no gestiona nunca ve archivos de la raíz: el filtro no los incluye', async () => {
+    const { servicio, archivos } = montar(actor([ROL_LEE]));
+    await servicio.listar({}, user);
+    const filtro = (archivos.find.mock.calls as unknown[][])[0][0] as Record<
+      string,
+      unknown
+    >;
+    expect(filtro).not.toHaveProperty('$or');
+    expect(filtro.carpetaId).toEqual({ $in: [ACTAS._id] });
+  });
+
+  it('una carpeta concreta pedida por quien gestiona no mezcla los archivos de la raíz', async () => {
+    const { servicio, archivos } = montar(actor([], true));
+    await servicio.listar({ carpeta: 'actas' }, user);
+    const filtro = (archivos.find.mock.calls as unknown[][])[0][0] as Record<
+      string,
+      unknown
+    >;
+    expect(filtro).not.toHaveProperty('$or');
+    expect(filtro.carpetaId).toEqual({ $in: [ACTAS._id] });
   });
 
   it('una carpeta pedida que no puede leer es 403 y no consulta archivos', async () => {
@@ -684,10 +710,14 @@ describe('DocumentosService.estadisticas', () => {
     )[0][0] as Array<{
       $match?: unknown;
     }>;
+    // Whoever manages documents also counts the files at the root (they use quota too).
     expect(pipeline[0].$match).toEqual({
       copropiedadId: COPROPIEDAD,
       estado: 'listo',
-      carpetaId: { $in: [ACTAS._id, PRIVADA._id] },
+      $or: [
+        { carpetaId: { $in: [ACTAS._id, PRIVADA._id] } },
+        { carpetaId: null },
+      ],
     });
   });
 
@@ -712,5 +742,211 @@ describe('DocumentosService.estadisticas', () => {
       totalArchivos: 0,
       espacioUsadoBytes: 0,
     });
+  });
+});
+
+describe('DocumentosService — archivos en la raíz de la biblioteca (sin carpeta)', () => {
+  const sinCarpeta = (extra: Record<string, unknown> = {}) => ({
+    nombre: 'Reglamento.pdf',
+    mimeType: 'application/pdf',
+    tamanoBytes: 5000,
+    ...extra,
+  });
+  const archivoRaiz = (extra: Record<string, unknown> = {}) =>
+    archivoDoc({ carpetaId: null, ...extra });
+
+  describe('iniciar', () => {
+    it('quien gestiona sube sin carpeta: queda con carpetaId null y se nombra «sin carpeta»', async () => {
+      const { servicio, guardados } = montar(actor([], true));
+
+      const res = await servicio.iniciar(sinCarpeta(), user);
+
+      expect(guardados[0]).toMatchObject({
+        copropiedadId: COPROPIEDAD,
+        carpetaId: null,
+        estado: 'pendiente',
+      });
+      expect(res.documento).toMatchObject({ carpeta: '', ubicacion: '' });
+    });
+
+    it('una carpeta nula (null) también es la raíz', async () => {
+      const { servicio, guardados } = montar(actor([], true));
+
+      await servicio.iniciar(sinCarpeta({ carpeta: null }), user);
+
+      expect(guardados[0].carpetaId).toBeNull();
+    });
+
+    it('quien NO gestiona no sube a la raíz, aunque pueda escribir en carpetas: 403 sin código ni URL', async () => {
+      const { servicio, guardados, almacen, consecutivos } = montar(
+        actor([ROL_ESCRIBE]),
+      );
+
+      await expect(servicio.iniciar(sinCarpeta(), user)).rejects.toThrow(
+        'Solo quien gestiona documentos puede subir archivos a la raíz',
+      );
+      expect(guardados).toHaveLength(0);
+      expect(almacen.firmarSubida).not.toHaveBeenCalled();
+      expect(consecutivos.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('con carpeta sigue como antes: pide escritura en ella', async () => {
+      const { servicio } = montar(actor([ROL_LEE]));
+
+      await expect(servicio.iniciar(subida(), user)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it('un archivo de la raíz respeta el límite de 200 MB', async () => {
+      const { servicio, guardados } = montar(actor([], true));
+
+      await expect(
+        servicio.iniciar(
+          sinCarpeta({ tamanoBytes: 200 * 1024 * 1024 + 1 }),
+          user,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(guardados).toHaveLength(0);
+    });
+  });
+
+  describe('confirmar', () => {
+    it('quien gestiona confirma un archivo de la raíz y NO se notifica a nadie', async () => {
+      const { servicio, archivos, notificaciones } = montar(actor([], true));
+      const doc = archivoRaiz({ estado: 'pendiente' });
+      archivos.findOne.mockReturnValue(consulta(doc));
+      archivos.findOneAndUpdate.mockReturnValue(
+        consulta({ ...doc, estado: 'listo', tamanoBytes: 4096 }),
+      );
+
+      const res = await servicio.confirmar(doc._id.toString(), user);
+
+      expect(res).toMatchObject({
+        tieneArchivo: true,
+        carpeta: '',
+        ubicacion: '',
+      });
+      expect(notificaciones.notificarNuevo).not.toHaveBeenCalled();
+    });
+
+    it('quien no gestiona no confirma un archivo de la raíz: 403 y ni mira el objeto', async () => {
+      const { servicio, archivos, almacen } = montar(actor([ROL_ESCRIBE]));
+      archivos.findOne.mockReturnValue(
+        consulta(archivoRaiz({ estado: 'pendiente' })),
+      );
+
+      await expect(
+        servicio.confirmar(new Types.ObjectId().toString(), user),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(almacen.objetoReal).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('descargar', () => {
+    it('quien gestiona descarga un archivo de la raíz', async () => {
+      const { servicio, archivos, almacen } = montar(actor([], true));
+      archivos.findOne.mockReturnValue(consulta(archivoRaiz()));
+
+      await expect(
+        servicio.descargar(new Types.ObjectId().toString(), user),
+      ).resolves.toMatchObject({ url: 'https://storage/lectura' });
+      expect(almacen.firmarLectura).toHaveBeenCalled();
+    });
+
+    it('quien no gestiona no descarga un archivo de la raíz, tenga el rol que tenga: 403 y no se firma nada', async () => {
+      const { servicio, archivos, almacen } = montar(
+        actor([ROL_LEE, ROL_ESCRIBE]),
+      );
+      archivos.findOne.mockReturnValue(consulta(archivoRaiz()));
+
+      await expect(
+        servicio.descargar(new Types.ObjectId().toString(), user),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(almacen.firmarLectura).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('actualizar', () => {
+    it('quien gestiona edita un archivo de la raíz y puede moverlo a una carpeta', async () => {
+      const { servicio, archivos } = montar(actor([], true));
+      const doc = archivoRaiz();
+      archivos.findOne.mockReturnValue(consulta(doc));
+      archivos.findOneAndUpdate.mockReturnValue(
+        consulta({ ...doc, carpetaId: ACTAS._id }),
+      );
+
+      const res = await servicio.actualizar(
+        doc._id.toString(),
+        { carpeta: 'actas' },
+        user,
+      );
+
+      expect(archivos.findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: doc._id.toString(), copropiedadId: COPROPIEDAD },
+        { $set: { carpetaId: ACTAS._id } },
+        { new: true },
+      );
+      expect(res.carpeta).toBe('actas');
+    });
+
+    it('quien gestiona puede dejar un archivo en la raíz (carpeta: null)', async () => {
+      const { servicio, archivos } = montar(actor([], true));
+      const doc = archivoDoc();
+      archivos.findOne.mockReturnValue(consulta(doc));
+      archivos.findOneAndUpdate.mockReturnValue(
+        consulta({ ...doc, carpetaId: null }),
+      );
+
+      const res = await servicio.actualizar(
+        doc._id.toString(),
+        { carpeta: null },
+        user,
+      );
+
+      expect(archivos.findOneAndUpdate).toHaveBeenCalledWith(
+        { _id: doc._id.toString(), copropiedadId: COPROPIEDAD },
+        { $set: { carpetaId: null } },
+        { new: true },
+      );
+      expect(res.carpeta).toBe('');
+    });
+
+    it('quien no gestiona no deja un archivo en la raíz, aunque escriba en su carpeta: 403', async () => {
+      const { servicio, archivos } = montar(actor([ROL_ESCRIBE]));
+      archivos.findOne.mockReturnValue(consulta(archivoDoc()));
+
+      await expect(
+        servicio.actualizar(
+          new Types.ObjectId().toString(),
+          { carpeta: null },
+          user,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(archivos.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('quien no gestiona no edita un archivo que ya está en la raíz: 403', async () => {
+      const { servicio, archivos } = montar(actor([ROL_ESCRIBE]));
+      archivos.findOne.mockReturnValue(consulta(archivoRaiz()));
+
+      await expect(
+        servicio.actualizar(
+          new Types.ObjectId().toString(),
+          { destacado: true },
+          user,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(archivos.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+  });
+
+  it('listar: un archivo de la raíz sale con carpeta y ubicación vacías', async () => {
+    const { servicio, archivos } = montar(actor([], true));
+    archivos.find.mockReturnValue(consulta([archivoRaiz()]));
+
+    const [uno] = await servicio.listar({}, user);
+
+    expect(uno).toMatchObject({ carpeta: '', ubicacion: '' });
   });
 });

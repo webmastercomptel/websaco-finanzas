@@ -41,8 +41,15 @@ export class ArchivoDocumento {
   @Prop({ type: Types.ObjectId, ref: 'Copropiedad', required: true })
   copropiedadId: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'CarpetaDocumento', required: true })
-  carpetaId: Types.ObjectId;
+  /**
+   * The folder the file sits in, or `null` for a file at the ROOT of the library
+   * (no folder). A root file has no folder rules to inherit, so it follows the
+   * private default: only whoever manages documents (`gestionar`) sees, downloads,
+   * edits or moves it, residents never do, and nobody is notified when it is
+   * uploaded. To share it, move it into a folder.
+   */
+  @Prop({ type: Types.ObjectId, ref: 'CarpetaDocumento', default: null })
+  carpetaId: Types.ObjectId | null;
 
   /** `DOC-001`, from a global sequence (same as the system this was ported from). */
   @Prop({ required: true })

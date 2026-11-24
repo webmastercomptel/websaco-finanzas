@@ -121,6 +121,37 @@ function montar(
   return { servicio, carpetasModelo, archivos, roles, guardadas };
 }
 
+describe('CarpetasService.estadisticas — los archivos de la raíz no son de ninguna carpeta', () => {
+  it('el conteo por carpeta deja fuera los archivos sin carpeta (carpetaId null) y no se rompe con ellos', async () => {
+    const { servicio, archivos } = montar([], actor([]));
+    const idCarpeta = new Types.ObjectId();
+    archivos.aggregate.mockReturnValue(
+      consulta([
+        {
+          _id: idCarpeta,
+          archivos: 2,
+          tamanoBytes: 300,
+          actualizado: new Date('2026-03-01T00:00:00Z'),
+        },
+      ]),
+    );
+
+    const mapa = await servicio.estadisticas(COPROPIEDAD);
+
+    const pipeline = (
+      archivos.aggregate.mock.calls as unknown[][]
+    )[0][0] as Array<{
+      $match?: unknown;
+    }>;
+    expect(pipeline[0].$match).toEqual({
+      copropiedadId: COPROPIEDAD,
+      estado: 'listo',
+      carpetaId: { $ne: null },
+    });
+    expect(mapa.get(idCarpeta.toString())).toMatchObject({ archivos: 2 });
+  });
+});
+
 describe('CarpetasService.listar — visibilidad del personal', () => {
   const ROL_A = new Types.ObjectId();
   const ROL_B = new Types.ObjectId();

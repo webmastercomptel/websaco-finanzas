@@ -430,9 +430,54 @@ describe('BusquedaAdministracionService', () => {
         { q: 'acta' },
       );
 
+      // Plus the files at the root of the library (no folder), which only they reach.
+      const alcance = (
+        filtroDe(m.archivos).$and as Array<{
+          $or: Array<{ carpetaId: { $in: Types.ObjectId[] } | null }>;
+        }>
+      )[0].$or;
       expect(
-        (filtroDe(m.archivos).carpetaId as { $in: Types.ObjectId[] }).$in,
+        (alcance[0].carpetaId as { $in: Types.ObjectId[] }).$in,
       ).toHaveLength(2);
+      expect(alcance[1]).toEqual({ carpetaId: null });
+    });
+
+    it('quien gestiona encuentra un archivo de la raíz y el hit abre la raíz (sin ?carpeta=)', async () => {
+      actores.deSolicitud.mockResolvedValue({
+        roleIds: new Set(),
+        gestiona: true,
+      });
+      m.carpetas.find.mockReturnValue(cadena([]));
+      const suelto = {
+        ...doc(new Types.ObjectId(), 'Reglamento suelto'),
+        carpetaId: null,
+      };
+      m.archivos.find.mockReturnValue(cadena([suelto]));
+
+      const r = await service.buscar(
+        usuario([
+          'documentos-administracion.ver',
+          'documentos-administracion.gestionar',
+        ]),
+        { q: 'reglamento' },
+      );
+
+      expect(JSON.stringify(r)).toContain('/documentos');
+      expect(JSON.stringify(r)).not.toContain('carpeta=');
+    });
+
+    it('quien no gestiona nunca busca en la raíz: sin carpetas legibles no consulta archivos', async () => {
+      actores.deSolicitud.mockResolvedValue({
+        roleIds: new Set(),
+        gestiona: false,
+      });
+      m.carpetas.find.mockReturnValue(cadena([]));
+
+      await service.buscar(usuario(['documentos-administracion.ver']), {
+        q: 'acta',
+      });
+
+      expect(m.archivos.find).not.toHaveBeenCalled();
     });
 
     it('el hit enlaza a la carpeta del archivo y lo abre: /documentos?carpeta=<slug>&abrir=<id>', async () => {

@@ -129,6 +129,19 @@ const actor = (roles: Types.ObjectId[], gestiona = false): ActorDocumentos => ({
   gestiona,
 });
 
+describe('DocumentosNotificacionesService — archivo en la raíz', () => {
+  it('un archivo sin carpeta no avisa a nadie y no falla', async () => {
+    const { servicio, notificaciones, correo } = montar({});
+
+    await expect(
+      notificar(servicio, [], { ...archivo(), carpetaId: null } as never),
+    ).resolves.toBeUndefined();
+
+    expect(notificaciones.crear).not.toHaveBeenCalled();
+    expect(correo.enviar).not.toHaveBeenCalled();
+  });
+});
+
 describe('DocumentosNotificacionesService — personal', () => {
   beforeEach(() => {
     jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);

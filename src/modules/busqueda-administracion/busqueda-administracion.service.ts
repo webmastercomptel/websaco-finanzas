@@ -352,7 +352,9 @@ export class BusquedaAdministracionService {
    * Files whose folder the caller may read. Folders are loaded in ONE
    * tenant-filtered query and inheritance is resolved over that map (as the
    * document screen does), so the ancestor walk can never reach another
-   * building's folder. No readable folder means no file query at all.
+   * building's folder. No readable folder means no file query at all, unless the
+   * caller manages documents: they also reach the files at the ROOT of the library
+   * (no folder), which follow the private default.
    */
   private async buscarDocumentos(
     copropiedadId: Types.ObjectId,
@@ -371,7 +373,7 @@ export class BusquedaAdministracionService {
     const legibles = carpetas.filter(
       (c) => accesoDelPersonal(c, actor, porId).puedeLeer,
     );
-    if (legibles.length === 0) return [];
+    if (legibles.length === 0 && !actor.gestiona) return [];
 
     const filas = await this.grupo<
       ArchivoDocumentoDocument,
@@ -382,7 +384,18 @@ export class BusquedaAdministracionService {
         copropiedadId,
         // Pending uploads are never listed anywhere; they are not findable.
         estado: 'listo',
-        carpetaId: { $in: legibles.map((c) => c._id) },
+        ...(actor.gestiona
+          ? {
+              $and: [
+                {
+                  $or: [
+                    { carpetaId: { $in: legibles.map((c) => c._id) } },
+                    { carpetaId: null },
+                  ],
+                },
+              ],
+            }
+          : { carpetaId: { $in: legibles.map((c) => c._id) } }),
         $or: [
           { nombre: regex },
           { codigo: regex },
@@ -395,7 +408,10 @@ export class BusquedaAdministracionService {
       limite,
     );
     return filas.map((f) =>
-      toResultadoDocumento(f, porId.get(f.carpetaId.toString())?.slug ?? ''),
+      toResultadoDocumento(
+        f,
+        (f.carpetaId && porId.get(f.carpetaId.toString())?.slug) || '',
+      ),
     );
   }
 }
