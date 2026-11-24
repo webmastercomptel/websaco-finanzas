@@ -196,6 +196,34 @@ describe('FirebaseAuthGuard — cuenta local', () => {
     expect(request.user?.nombre).toBe('Otro Nombre');
     expect(request.user?.isPlatformAdmin).toBe(true);
   });
+
+  it('lleva en la petición CUÁNDO inició sesión (auth_time del token) y la marca de contraseña por crear', async () => {
+    const { guard, context, request } = harness({
+      headers: bearer(),
+      verify: jest
+        .fn()
+        .mockResolvedValue({ ...decodedToken(), auth_time: 1_700_000_000 }),
+      cuenta: { ...cuentaActiva, debeCrearContrasena: true },
+    });
+
+    await guard.canActivate(context);
+
+    expect(request.user?.autenticadoEn).toBe(1_700_000_000);
+    expect(request.user?.debeCrearContrasena).toBe(true);
+  });
+
+  it('sin `auth_time` no inventa una fecha de inicio de sesión', async () => {
+    const { guard, context, request } = harness({
+      headers: bearer(),
+      verify: jest
+        .fn()
+        .mockResolvedValue({ ...decodedToken(), auth_time: undefined }),
+    });
+
+    await guard.canActivate(context);
+
+    expect(request.user?.autenticadoEn).toBeUndefined();
+  });
 });
 
 describe('FirebaseAuthGuard — copropiedad activa', () => {

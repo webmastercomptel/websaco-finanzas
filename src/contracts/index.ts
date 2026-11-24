@@ -2333,6 +2333,12 @@ export interface AuthMe {
    * «crea tu contraseña» screen that calls `POST /auth/contrasena`.
    */
   debeCrearContrasena: boolean;
+  /**
+   * The identity has a password the person can change (`POST /auth/contrasena`).
+   * False for a resident who enters only by e-mail link: there is no password to
+   * change, and the profile says so instead of offering a field.
+   */
+  tieneContrasena: boolean;
 }
 
 /**

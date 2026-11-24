@@ -5,6 +5,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthenticatedOnly } from '../casl/check-ability.decorator';
 import { AccesoService } from '../../common/acceso/acceso.service';
 import type { IRequestUser } from '../../common/interfaces/request-user.interface';
+import { PREFIJO_UID_RESIDENTE } from '../../common/firebase/uid-residente';
 import type { AuthMe } from '../../contracts';
 
 @Controller('auth')
@@ -65,6 +66,8 @@ export class AuthController {
       })),
       alcance,
       debeCrearContrasena: user.debeCrearContrasena === true,
+      // A resident who enters by e-mail link has an inert identity (`rc1_…`): no password.
+      tieneContrasena: !user.uid.startsWith(PREFIJO_UID_RESIDENTE),
     };
   }
 }

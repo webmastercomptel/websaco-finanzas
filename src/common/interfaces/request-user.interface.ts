@@ -28,6 +28,12 @@ export interface IRequestUser {
   correoProbadoClave?: string | null;
   /** `Account.debeCrearContrasena`: only surfaced by `/auth/me`. */
   debeCrearContrasena?: boolean;
+  /**
+   * When this sign-in happened (`auth_time` of the verified ID token, seconds since
+   * the epoch). A password change asks for a RECENT one instead of the current
+   * password (`ContrasenaService`). Absent reads as «not recent».
+   */
+  autenticadoEn?: number;
   /** Platform root: bypasses ability checks entirely. */
   isPlatformAdmin?: boolean;
   /** The active coproperty for this request (from X-CoProperty-Id). */

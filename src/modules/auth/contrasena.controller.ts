@@ -12,9 +12,10 @@ export class ContrasenaController {
   constructor(private readonly contrasena: ContrasenaService) {}
 
   /**
-   * The person chooses their own password at the first sign-in. Authenticated
-   * only (no tenant, like `/auth/me`): it answers 409 unless the account is
-   * still flagged `debeCrearContrasena`.
+   * The person sets their own password, with no current password to ask for: at the
+   * first sign-in (the account is flagged `debeCrearContrasena`) or later from «Mi
+   * perfil» when the sign-in is recent (403 otherwise). Authenticated only (no
+   * tenant, like `/auth/me`); 409 for an identity with no password.
    */
   @Post('contrasena')
   @HttpCode(204)
