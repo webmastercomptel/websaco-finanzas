@@ -3741,6 +3741,11 @@ export interface ResultadoInvitacion {
   invitacionEnviada: boolean;
   /** True when the email carries the sign-in button; false when it went without. */
   enlaceIncluido: boolean;
+  /**
+   * True when, instead of a sign-in button, the e-mail carries «Crear mi
+   * contraseña» (a resident with no password who now holds Finanzas keys).
+   */
+  enlaceContrasenaIncluido: boolean;
 }
 
 /** A role attached to a staff member, as the team screen lists it. */

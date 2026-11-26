@@ -60,6 +60,7 @@ describe('InvitacionAccesoService', () => {
     expect(await m.servicio.enviar(solicitud)).toEqual({
       invitacionEnviada: true,
       enlaceIncluido: true,
+      enlaceContrasenaIncluido: false,
     });
     expect(m.enlaces.construir).toHaveBeenCalledWith(
       solicitud.accountId,
@@ -73,6 +74,7 @@ describe('InvitacionAccesoService', () => {
     expect(await m.servicio.enviar(solicitud)).toEqual({
       invitacionEnviada: true,
       enlaceIncluido: false,
+      enlaceContrasenaIncluido: false,
     });
   });
 
@@ -81,6 +83,7 @@ describe('InvitacionAccesoService', () => {
     expect(await m.servicio.enviar(solicitud)).toEqual({
       invitacionEnviada: false,
       enlaceIncluido: false,
+      enlaceContrasenaIncluido: false,
     });
     expect(m.enlaces.construir).not.toHaveBeenCalled();
     expect(m.correo.enviar).not.toHaveBeenCalled();
@@ -91,6 +94,7 @@ describe('InvitacionAccesoService', () => {
     expect(await m.servicio.enviar(solicitud)).toEqual({
       invitacionEnviada: false,
       enlaceIncluido: false,
+      enlaceContrasenaIncluido: false,
     });
   });
 
@@ -100,6 +104,7 @@ describe('InvitacionAccesoService', () => {
     expect(await m.servicio.enviar(solicitud)).toEqual({
       invitacionEnviada: false,
       enlaceIncluido: false,
+      enlaceContrasenaIncluido: false,
     });
   });
 
@@ -137,6 +142,8 @@ describe('InvitacionAccesoService — residente sin contraseña que no recibe en
       firebaseUid: `rc1_${'a'.repeat(64)}`,
     });
     expect(r.invitacionEnviada).toBe(true);
+    expect(r.enlaceContrasenaIncluido).toBe(true);
+    expect(r.enlaceIncluido).toBe(false);
     const llamada = (m.correo.enviar.mock.calls as unknown[][])[0][0] as {
       html: string;
     };

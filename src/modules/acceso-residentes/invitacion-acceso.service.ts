@@ -88,7 +88,11 @@ export class InvitacionAccesoService {
 
   async enviar(solicitud: SolicitudInvitacion): Promise<ResultadoInvitacion> {
     if (!this.correo.estaConfigurado()) {
-      return { invitacionEnviada: false, enlaceIncluido: false };
+      return {
+        invitacionEnviada: false,
+        enlaceIncluido: false,
+        enlaceContrasenaIncluido: false,
+      };
     }
     try {
       const copropiedad = await this.copropiedades
@@ -129,12 +133,17 @@ export class InvitacionAccesoService {
       return {
         invitacionEnviada: enviado,
         enlaceIncluido: enviado && enlace !== null,
+        enlaceContrasenaIncluido: enviado && contrasena !== null,
       };
     } catch (error: unknown) {
       this.logger.error(
         `No se pudo preparar la invitación de la cuenta ${solicitud.accountId}: ${(error as Error).message}`,
       );
-      return { invitacionEnviada: false, enlaceIncluido: false };
+      return {
+        invitacionEnviada: false,
+        enlaceIncluido: false,
+        enlaceContrasenaIncluido: false,
+      };
     }
   }
 }
