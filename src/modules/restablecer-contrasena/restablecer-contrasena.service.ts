@@ -5,7 +5,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { CorreoService } from '../../common/correo/correo.service';
 import { PREFIJO_UID_RESIDENTE } from '../../common/firebase/uid-residente';
-import { FirebaseUsuariosService } from '../../common/firebase/firebase-usuarios.service';
+import {
+  CorreoEnUsoError,
+  FirebaseUsuariosService,
+} from '../../common/firebase/firebase-usuarios.service';
 import { LimiteIntentosService } from '../../common/redis/limite-intentos.service';
 import {
   claveCorreo,
@@ -63,15 +66,16 @@ export class RestablecerContrasenaService {
   ) {}
 
   /**
-   * Who may reset by e-mail: an ACTIVE account with a real password identity.
-   * A resident-only identity (`rc1_…`: no password, no e-mail at the provider)
-   * and an account nobody has claimed yet (`pendiente:…`) have nothing to reset.
+   * Who may reset by e-mail: an ACTIVE account that has been claimed. A
+   * resident-only identity (`rc1_…`: no password, no e-mail at the provider)
+   * is eligible too: for it the confirmation CREATES the password and attaches
+   * the proven address (a resident who joined a team with Finanzas keys must
+   * enter with a password). Only an account nobody has claimed yet
+   * (`pendiente:…`) has nothing to reset.
    */
   private esElegible(cuenta: CuentaDeReinicio): boolean {
     return (
-      cuenta.estado === 'active' &&
-      !cuenta.firebaseUid.startsWith('pendiente:') &&
-      !cuenta.firebaseUid.startsWith(PREFIJO_UID_RESIDENTE)
+      cuenta.estado === 'active' && !cuenta.firebaseUid.startsWith('pendiente:')
     );
   }
 
@@ -205,11 +209,29 @@ export class RestablecerContrasenaService {
     if (!cuenta || !this.esElegible(cuenta)) return false;
 
     try {
-      await this.firebaseUsuarios.actualizarPassword(
-        cuenta.firebaseUid,
-        password,
-      );
+      if (cuenta.firebaseUid.startsWith(PREFIJO_UID_RESIDENTE)) {
+        // A resident-only identity: the first password, with the address this
+        // very link reached, which it now proves.
+        await this.firebaseUsuarios.adjuntarCorreoYPassword(
+          cuenta.firebaseUid,
+          cuenta.email,
+          password,
+        );
+      } else {
+        await this.firebaseUsuarios.actualizarPassword(
+          cuenta.firebaseUid,
+          password,
+        );
+      }
     } catch (error: unknown) {
+      if (error instanceof CorreoEnUsoError) {
+        // Another identity already holds the address: a retry cannot help, so
+        // the link stays spent; nothing was written at the provider.
+        this.logger.warn(
+          'Reinicio: el correo ya pertenece a otra identidad (motivo=correo-en-uso).',
+        );
+        return false;
+      }
       // The provider refused (a transient failure, a weak password): the link was
       // not used up by a reset, so it is given back and the person can retry.
       await this.tokens.reabrir(fila.id);

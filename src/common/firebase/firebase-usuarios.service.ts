@@ -24,6 +24,14 @@ import { UID_RESIDENTE_REGEX } from './uid-residente';
  * lives entirely in Account/Asignacion — Firebase is asked for nothing beyond
  * "let this address sign in" and "stop letting it".
  */
+/** The address already belongs to another identity of the provider. */
+export class CorreoEnUsoError extends Error {
+  constructor() {
+    super('El correo ya pertenece a otra identidad');
+    this.name = 'CorreoEnUsoError';
+  }
+}
+
 @Injectable()
 export class FirebaseUsuariosService {
   private readonly logger = new Logger(FirebaseUsuariosService.name);
@@ -121,6 +129,35 @@ export class FirebaseUsuariosService {
    */
   async establecerHabilitado(uid: string, habilitado: boolean): Promise<void> {
     await this.auth.updateUser(uid, { disabled: !habilitado });
+  }
+
+  /**
+   * Gives a resident-only identity (`rc1_…`, created with no e-mail and no
+   * password) its e-mail and a password, so a resident who later joined a team
+   * with Finanzas keys (who must enter with a password) can sign in like any
+   * staff member. Called ONLY from the password-reset confirmation, after the
+   * person opened a link that reached that very address, which proves it: the
+   * e-mail is stored as verified. The uid and the Account do not change.
+   * Refuses any other uid shape. When another identity already uses the address
+   * the provider answers `auth/email-already-exists` and this throws
+   * `CorreoEnUsoError`; nothing is written.
+   */
+  async adjuntarCorreoYPassword(
+    uid: string,
+    email: string,
+    password: string,
+  ): Promise<void> {
+    if (!UID_RESIDENTE_REGEX.test(uid)) {
+      throw new Error('Solo una identidad de residente recibe correo aquí');
+    }
+    try {
+      await this.auth.updateUser(uid, { email, emailVerified: true, password });
+    } catch (err) {
+      if ((err as { code?: string }).code === 'auth/email-already-exists') {
+        throw new CorreoEnUsoError();
+      }
+      throw err;
+    }
   }
 
   /**

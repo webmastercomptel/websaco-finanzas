@@ -44,6 +44,12 @@ function montar(
       correo as never,
       enlaces as never,
       copropiedades as never,
+      {
+        crear: jest.fn().mockResolvedValue({ token: 'f'.repeat(64) }),
+        confirmarEnvio: jest.fn(),
+        anular: jest.fn(),
+      } as never,
+      { get: () => 'https://app.test' } as never,
     ),
   };
 }
@@ -114,5 +120,45 @@ describe('InvitacionAccesoService', () => {
     } finally {
       error.mockRestore();
     }
+  });
+});
+
+describe('InvitacionAccesoService — residente sin contraseña que no recibe enlace', () => {
+  it('trae el botón «Crear mi contraseña» y confirma el enlace tras enviar', async () => {
+    const m = montar({ enlace: null });
+    const r = await m.servicio.enviar({
+      accountId: '64b000000000000000000001',
+      email: 'laura@correo.co',
+      nombre: 'Laura',
+      copropiedadId: new Types.ObjectId(),
+      tipo: 'personal',
+      cuentaExistente: true,
+      destino: '/',
+      firebaseUid: `rc1_${'a'.repeat(64)}`,
+    });
+    expect(r.invitacionEnviada).toBe(true);
+    const llamada = (m.correo.enviar.mock.calls as unknown[][])[0][0] as {
+      html: string;
+    };
+    expect(llamada.html).toContain('Crear mi contraseña');
+    expect(llamada.html).toContain('https://app.test/restablecer#');
+  });
+
+  it('una cuenta con contraseña sin enlace no recibe ese botón', async () => {
+    const m = montar({ enlace: null });
+    await m.servicio.enviar({
+      accountId: '64b000000000000000000001',
+      email: 'laura@correo.co',
+      nombre: 'Laura',
+      copropiedadId: new Types.ObjectId(),
+      tipo: 'personal',
+      cuentaExistente: true,
+      destino: '/',
+      firebaseUid: 'uid-real',
+    });
+    const llamada = (m.correo.enviar.mock.calls as unknown[][])[0][0] as {
+      html: string;
+    };
+    expect(llamada.html).not.toContain('Crear mi contraseña');
   });
 });

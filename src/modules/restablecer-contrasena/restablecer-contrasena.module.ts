@@ -15,5 +15,7 @@ import { RestablecerContrasenaService } from './restablecer-contrasena.service';
   imports: [AuditoriaModule],
   controllers: [RestablecerContrasenaController],
   providers: [RestablecerContrasenaService, ReinicioContrasenaService],
+  // The team invitation mints the same «create your password» link.
+  exports: [ReinicioContrasenaService],
 })
 export class RestablecerContrasenaModule {}

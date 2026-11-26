@@ -1,7 +1,10 @@
 import { ConflictException, Logger } from '@nestjs/common';
 import type { Auth } from 'firebase-admin/auth';
 import { claveCorreo } from '../utils/email.utils';
-import { FirebaseUsuariosService } from './firebase-usuarios.service';
+import {
+  CorreoEnUsoError,
+  FirebaseUsuariosService,
+} from './firebase-usuarios.service';
 import { uidDeResidente } from './uid-residente';
 
 /**
@@ -250,5 +253,49 @@ describe('FirebaseUsuariosService.crearIdentidadResidente', () => {
     await service.crearIdentidadResidente(uid);
 
     expect(getUserByEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe('FirebaseUsuariosService.adjuntarCorreoYPassword', () => {
+  const uid = uidDeResidente('laura@correo.co');
+
+  it('le da a la identidad de residente su correo verificado y la contraseña', async () => {
+    const { auth, updateUser } = authCon();
+    await new FirebaseUsuariosService(auth).adjuntarCorreoYPassword(
+      uid,
+      'laura@correo.co',
+      'Clave-Nueva-1',
+    );
+    expect(updateUser).toHaveBeenCalledWith(uid, {
+      email: 'laura@correo.co',
+      emailVerified: true,
+      password: 'Clave-Nueva-1',
+    });
+  });
+
+  it('SEC: rechaza cualquier uid que no sea de residente, sin escribir', async () => {
+    const { auth, updateUser } = authCon();
+    await expect(
+      new FirebaseUsuariosService(auth).adjuntarCorreoYPassword(
+        'uid-real',
+        'x@correo.co',
+        'Clave-Nueva-1',
+      ),
+    ).rejects.toThrow();
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it('si el correo ya es de otra identidad, lanza CorreoEnUsoError', async () => {
+    const actualizar = jest
+      .fn()
+      .mockRejectedValue({ code: 'auth/email-already-exists' });
+    const { auth } = authCon({ actualizar });
+    await expect(
+      new FirebaseUsuariosService(auth).adjuntarCorreoYPassword(
+        uid,
+        'laura@correo.co',
+        'Clave-Nueva-1',
+      ),
+    ).rejects.toBeInstanceOf(CorreoEnUsoError);
   });
 });

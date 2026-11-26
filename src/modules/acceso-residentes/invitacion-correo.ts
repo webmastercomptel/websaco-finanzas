@@ -12,6 +12,12 @@ export interface DatosCorreoInvitacion {
   cuentaExistente: boolean;
   /** Sign-in link for the button; null when none may be issued (no button then). */
   enlace: string | null;
+  /**
+   * «Create your password» link, for an account that has NO password yet (a
+   * resident who entered by e-mail link) and may not get a sign-in link (it
+   * now holds Finanzas keys). Ignored when `enlace` is set.
+   */
+  enlaceContrasena?: string | null;
 }
 
 /**
@@ -35,9 +41,12 @@ export const construirCorreoInvitacion = (
       ? 'consultar la información de tu inmueble'
       : 'trabajar con el equipo de la copropiedad';
 
+  const crearContrasena = !datos.enlace && !!datos.enlaceContrasena;
   const entrada = datos.enlace
     ? 'Usa el botón de abajo para entrar: no necesitas ninguna contraseña para esta primera vez. Una vez dentro podrás definir la tuya desde la aplicación.'
-    : 'Para entrar, abre la página de inicio de sesión de WebSaco e indica este mismo correo. Si aún no tienes contraseña, usa la opción «Olvidé mi contraseña» para elegir una.';
+    : crearContrasena
+      ? 'Con este acceso entras con tu correo y una contraseña. Usa el botón de abajo para crear la tuya; después entra desde la página de inicio de sesión de WebSaco. Seguirás viendo también tus inmuebles.'
+      : 'Para entrar, abre la página de inicio de sesión de WebSaco e indica este mismo correo. Si aún no tienes contraseña, usa la opción «Olvidé mi contraseña» para elegir una.';
 
   const cuenta = datos.cuentaExistente
     ? '<p style="margin: 0 0 20px;">Ya tenías una cuenta con este correo, así que puedes seguir usando tu contraseña de siempre.</p>'
@@ -56,7 +65,9 @@ export const construirCorreoInvitacion = (
       `,
       cta: datos.enlace
         ? { url: datos.enlace, label: 'Entrar a WebSaco' }
-        : undefined,
+        : crearContrasena
+          ? { url: datos.enlaceContrasena!, label: 'Crear mi contraseña' }
+          : undefined,
     }),
   };
 };
