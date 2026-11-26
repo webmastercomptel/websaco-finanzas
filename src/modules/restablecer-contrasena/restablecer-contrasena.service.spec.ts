@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment -- the assertions read the untyped payloads recorded by the jest mocks */
 import { Types } from 'mongoose';
 import { RestablecerContrasenaService } from './restablecer-contrasena.service';
+import { CorreoEnUsoError } from '../../common/firebase/firebase-usuarios.service';
 
 const ID = new Types.ObjectId();
 const cuenta = (over: Record<string, unknown> = {}) => ({
@@ -67,6 +68,7 @@ const montar = (
   };
   const firebase = {
     actualizarPassword: jest.fn().mockResolvedValue(undefined),
+    adjuntarCorreoYPassword: jest.fn().mockResolvedValue(undefined),
     revocarSesiones: jest.fn().mockResolvedValue(undefined),
   };
   const auditoria = { registrar: jest.fn().mockResolvedValue(undefined) };
@@ -120,10 +122,6 @@ describe('RestablecerContrasenaService.solicitar', () => {
     [
       'una identidad sin reclamar (pendiente:)',
       cuenta({ firebaseUid: 'pendiente:ana@correo.co' }),
-    ],
-    [
-      'un residente sin contraseña (rc1_)',
-      cuenta({ firebaseUid: `rc1_${'a'.repeat(64)}` }),
     ],
   ])('SEC: %s no recibe nada y nada se crea', async (_nombre, encontrada) => {
     const m = montar({ cuenta: encontrada });
@@ -293,5 +291,42 @@ describe('RestablecerContrasenaService.confirmar', () => {
     await expect(m.servicio.confirmar(TOKEN, 'Clave-Nueva-1')).resolves.toBe(
       true,
     );
+  });
+});
+
+describe('RestablecerContrasenaService — residente que entró por enlace (rc1_)', () => {
+  const RC1 = `rc1_${'a'.repeat(64)}`;
+  const TOKEN = 'e'.repeat(64);
+
+  it('recibe el enlace para CREAR su contraseña', async () => {
+    const m = montar({ cuenta: cuenta({ firebaseUid: RC1 }) });
+    await m.servicio.solicitar('ana@correo.co');
+    expect(m.tokens.crear).toHaveBeenCalled();
+    expect(m.correo.enviar).toHaveBeenCalledTimes(1);
+  });
+
+  it('al confirmar, su identidad recibe el correo verificado y la contraseña, no un cambio', async () => {
+    const m = montar({ cuenta: cuenta({ firebaseUid: RC1 }) });
+    await expect(m.servicio.confirmar(TOKEN, 'Clave-Nueva-1')).resolves.toBe(
+      true,
+    );
+    expect(m.firebase.adjuntarCorreoYPassword).toHaveBeenCalledWith(
+      RC1,
+      expect.any(String),
+      'Clave-Nueva-1',
+    );
+    expect(m.firebase.actualizarPassword).not.toHaveBeenCalled();
+  });
+
+  it('si otra identidad ya usa el correo, no escribe nada y el enlace queda gastado', async () => {
+    const m = montar({ cuenta: cuenta({ firebaseUid: RC1 }) });
+    m.firebase.adjuntarCorreoYPassword.mockRejectedValue(
+      new CorreoEnUsoError(),
+    );
+    await expect(m.servicio.confirmar(TOKEN, 'Clave-Nueva-1')).resolves.toBe(
+      false,
+    );
+    expect(m.tokens.reabrir).not.toHaveBeenCalled();
+    expect(m.cuentas.updateOne).not.toHaveBeenCalled();
   });
 });

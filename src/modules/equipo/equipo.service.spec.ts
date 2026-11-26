@@ -373,6 +373,12 @@ function montar(opciones: Opciones = {}) {
     correo as never,
     enlaces as never,
     copropiedades as never,
+    {
+      crear: jest.fn().mockResolvedValue({ token: 'f'.repeat(64) }),
+      confirmarEnvio: jest.fn(),
+      anular: jest.fn(),
+    } as never,
+    { get: () => 'https://app.test' } as never,
   );
   const servicio = new EquipoService(
     asignacionesModel as never,

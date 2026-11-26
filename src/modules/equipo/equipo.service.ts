@@ -522,6 +522,7 @@ export class EquipoService {
       tipo: 'personal',
       cuentaExistente,
       destino: '/',
+      firebaseUid: cuenta.firebaseUid,
     });
 
     const asignacion = await this.cargarAsignacion(
@@ -889,6 +890,7 @@ export class EquipoService {
       tipo: 'personal',
       cuentaExistente: false,
       destino: '/',
+      firebaseUid: cuenta.firebaseUid,
     });
   }
 }
