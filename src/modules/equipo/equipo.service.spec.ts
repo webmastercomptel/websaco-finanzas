@@ -879,7 +879,11 @@ describe('EquipoService.crear — auditoría con detalle y enlace de acceso', ()
 
     const r = await m.servicio.reenviarInvitacion(a._id.toString());
 
-    expect(r).toEqual({ invitacionEnviada: true, enlaceIncluido: false });
+    expect(r).toEqual({
+      invitacionEnviada: true,
+      enlaceIncluido: false,
+      enlaceContrasenaIncluido: false,
+    });
     expect(m.enviados[0].html).toContain('Olvidé mi contraseña');
   });
 
@@ -2058,6 +2062,7 @@ describe('EquipoService.reenviarInvitacion', () => {
     expect(await m.servicio.reenviarInvitacion(a._id.toString())).toEqual({
       invitacionEnviada: false,
       enlaceIncluido: false,
+      enlaceContrasenaIncluido: false,
     });
   });
 });
