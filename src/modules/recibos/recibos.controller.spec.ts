@@ -1,3 +1,4 @@
+import { StreamableFile } from '@nestjs/common';
 import { Types } from 'mongoose';
 import { RecibosController } from './recibos.controller';
 import type { IRequestUser } from '../../common/interfaces/request-user.interface';
@@ -220,7 +221,7 @@ describe('RecibosController.documentoPdf', () => {
     const controller = makeController(recibos, generacion);
     const res = { set: jest.fn(), send: jest.fn() };
 
-    await controller.documentoPdf('rec-1', res as never);
+    const archivo = await controller.documentoPdf('rec-1', res as never);
 
     expect(recibos.findOne).toHaveBeenCalledWith('rec-1');
     expect(generacion.documentoPdf).toHaveBeenCalledWith(
@@ -232,7 +233,13 @@ describe('RecibosController.documentoPdf', () => {
       'Content-Type': 'application/pdf',
       'Content-Disposition': 'inline; filename="rec-1.pdf"',
     });
-    expect(res.send).toHaveBeenCalledWith(bytesEstampados);
+    expect(archivo).toBeInstanceOf(StreamableFile);
+    expect(
+      Buffer.compare(
+        archivo.getStream().read() as Buffer,
+        Buffer.from(bytesEstampados),
+      ),
+    ).toBe(0);
   });
 });
 

@@ -4,6 +4,7 @@ import {
   NotFoundException,
   Query,
   Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
@@ -105,7 +106,7 @@ export class ConsultasController {
   async generarPdfAuxiliarCartera(
     @Query() query: ListarAuxiliarCarteraDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const reporte = await this.auxiliarCartera.findAll(query);
     const copropiedad = await this.copropiedades.findById(copropiedadId).exec();
@@ -121,7 +122,7 @@ export class ConsultasController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="auxiliar-cartera-${reporte.inmuebleCodigo}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   @Get('vencimientos-cartera')
@@ -137,7 +138,7 @@ export class ConsultasController {
   async generarPdfVencimientosCartera(
     @Query() query: ConsultarVencimientosCarteraPdfDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const reporte = await this.vencimientosCartera.findAll(query);
     const copropiedad = await this.copropiedades.findById(copropiedadId).exec();
@@ -159,7 +160,7 @@ export class ConsultasController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="vencimientos-cartera-${reporte.fechaCorte.slice(0, 10)}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   @Get('cartera-general')
@@ -175,7 +176,7 @@ export class ConsultasController {
   async generarPdfCarteraGeneral(
     @Query() query: ConsultarCarteraGeneralDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const reporte = await this.carteraGeneral.findAll(query);
     const copropiedad = await this.copropiedades.findById(copropiedadId).exec();
@@ -196,7 +197,7 @@ export class ConsultasController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="cartera-general-${fechaCorte.slice(0, 10)}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   @Get('cartera-por-inmueble')
@@ -212,7 +213,7 @@ export class ConsultasController {
   async generarPdfCarteraPorInmueble(
     @Query() query: ConsultarCarteraPorInmuebleDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const reporte = await this.carteraPorInmueble.findOne(query);
     const copropiedad = await this.copropiedades.findById(copropiedadId).exec();
@@ -228,7 +229,7 @@ export class ConsultasController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="cartera-${reporte.inmuebleCodigo}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   @Get('cartera-por-conceptos')
@@ -244,7 +245,7 @@ export class ConsultasController {
   async generarPdfCarteraPorConceptos(
     @Query() query: ConsultarCarteraPorConceptosPdfDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const reporte = await this.carteraPorConceptos.findAll(query);
     const copropiedad = await this.copropiedades.findById(copropiedadId).exec();
@@ -274,7 +275,7 @@ export class ConsultasController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="cartera-por-conceptos-${query.tipo}${sufijo}-${fechaCorte.slice(0, 10)}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   @Get('estado-cuenta/periodos')
@@ -299,7 +300,7 @@ export class ConsultasController {
     @Query() query: ConsultarEstadoCuentaDto,
     @Query('duplicado') duplicado: string | undefined,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const estado = await this.estadoCuenta.findAll(query);
     const copropiedad = await this.copropiedades.findById(copropiedadId).exec();
@@ -317,7 +318,7 @@ export class ConsultasController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="estado-cuenta-${estado.inmuebleCodigo}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   /* ── Conciliación de Cartera ────────────────────────────────────── */
@@ -343,7 +344,7 @@ export class ConsultasController {
   async generarPdfConciliacionCartera(
     @Query() query: ConsultarConciliacionCarteraDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const reporte = await this.conciliacionCartera.findAll(query);
     const copropiedad = await this.copropiedades.findById(copropiedadId).exec();
@@ -359,7 +360,7 @@ export class ConsultasController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="conciliacion-cartera-${reporte.periodStart.slice(0, 10)}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   /* ── Consulta de Movimiento Contable ───────────────────────────── */
@@ -378,7 +379,7 @@ export class ConsultasController {
   async generarPdfMovimientoContable(
     @Query() query: ConsultarMovimientoContablePdfDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const reporte = await this.movimientoContable.findAll(query);
     const copropiedad = await this.copropiedades.findById(copropiedadId).exec();
@@ -404,7 +405,7 @@ export class ConsultasController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="movimiento-contable-${query.desde}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   /* ── Consecutivos ───────────────────────────────────────────────── */
@@ -422,7 +423,7 @@ export class ConsultasController {
   async generarPdfConsecutivos(
     @Query() query: ConsultarConsecutivosDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const reporte = await this.consecutivos.findAll(query);
     const copropiedad = await this.copropiedades.findById(copropiedadId).exec();
@@ -444,7 +445,7 @@ export class ConsultasController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="consecutivos-${query.codigo}-${query.desde}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   /* ── Inicio (Copropiedad): resumen de KPIs ─────────────────────── */

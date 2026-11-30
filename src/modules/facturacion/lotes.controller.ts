@@ -11,6 +11,7 @@ import {
   Patch,
   Post,
   Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -513,7 +514,7 @@ export class LotesController {
   async consultaFacturacionPdf(
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const copropiedadId = this.tenant.resolveCoPropertyId();
     const reporte = await this.consultaFacturacion.generar(id);
     const copropiedad = await this.copropiedades.findById(copropiedadId).exec();
@@ -529,7 +530,7 @@ export class LotesController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="consulta-facturacion-lote-${reporte.loteNumero}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   @Post(':id/consolidar')

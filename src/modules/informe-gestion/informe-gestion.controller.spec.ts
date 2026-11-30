@@ -1,3 +1,4 @@
+import { StreamableFile } from '@nestjs/common';
 import 'reflect-metadata';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 import type { Response } from 'express';
@@ -54,7 +55,11 @@ describe('InformeGestionController', () => {
     const user = { uid: 'u' } as IRequestUser;
     const dto = { desde: '2026-03-01', hasta: '2026-03-31' };
 
-    await controller.generarPdf(user, dto, res as unknown as Response);
+    const archivo = await controller.generarPdf(
+      user,
+      dto,
+      res as unknown as Response,
+    );
 
     expect(service.generarPdf).toHaveBeenCalledWith(user, dto);
     expect(res.set).toHaveBeenCalledWith({
@@ -62,6 +67,9 @@ describe('InformeGestionController', () => {
       'Content-Disposition':
         'inline; filename="soporte-infogestion-2026-03-01-a-2026-03-31.pdf"',
     });
-    expect(res.send).toHaveBeenCalledWith(bytes);
+    expect(archivo).toBeInstanceOf(StreamableFile);
+    expect(
+      Buffer.compare(archivo.getStream().read() as Buffer, Buffer.from(bytes)),
+    ).toBe(0);
   });
 });
