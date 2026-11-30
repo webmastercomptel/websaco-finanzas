@@ -55,9 +55,9 @@ describe('FacturasController.obtenerDocumentoPdf', () => {
     const controller = makeController(facturas, presentacionDocumento, storage);
     const res = { set: jest.fn(), send: jest.fn() };
 
-    await controller.obtenerDocumentoPdf('fv-1', res as never);
+    const archivo = await controller.obtenerDocumentoPdf('fv-1', res as never);
 
-    const bytesEnviados = res.send.mock.calls[0][0] as Buffer;
+    const bytesEnviados = archivo.getStream().read() as Buffer;
     expect(
       Buffer.compare(bytesEnviados, Buffer.from(paginaSinEstampar)),
     ).not.toBe(0);
@@ -75,9 +75,9 @@ describe('FacturasController.obtenerDocumentoPdf', () => {
     const controller = makeController(facturas, presentacionDocumento, storage);
     const res = { set: jest.fn(), send: jest.fn() };
 
-    await controller.obtenerDocumentoPdf('fv-1', res as never);
+    const archivo = await controller.obtenerDocumentoPdf('fv-1', res as never);
 
-    const bytesEnviados = res.send.mock.calls[0][0] as Buffer;
+    const bytesEnviados = archivo.getStream().read() as Buffer;
     expect(Buffer.compare(bytesEnviados, Buffer.from(paginaSinEstampar))).toBe(
       0,
     );

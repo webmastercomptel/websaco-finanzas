@@ -1,5 +1,12 @@
 // src/modules/informe-gestion/informe-gestion.controller.ts
-import { Controller, Get, Query, Res, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Query,
+  Res,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { FirebaseAuthGuard } from '../../common/guards/firebase-auth.guard';
@@ -30,13 +37,13 @@ export class InformeGestionController {
     @CurrentUser() user: IRequestUser,
     @Query() query: ConsultarInformeGestionDto,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const bytes = await this.informe.generarPdf(user, query);
 
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="soporte-infogestion-${query.desde}-a-${query.hasta}.pdf"`,
     });
-    res.send(bytes);
+    return new StreamableFile(Buffer.from(bytes));
   }
 }

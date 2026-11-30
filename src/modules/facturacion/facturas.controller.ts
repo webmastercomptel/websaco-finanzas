@@ -6,6 +6,7 @@ import {
   Param,
   Query,
   Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -169,7 +170,7 @@ export class FacturasController {
   async obtenerDocumentoPdf(
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const factura = await this.facturas.findOneRaw(id);
     // Extracted fresh per request (see this method's own docblock). The
     // "ANULADA" read-time stamping lives in the shared helper, because a
@@ -185,6 +186,6 @@ export class FacturasController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="${id}.pdf"`,
     });
-    res.send(Buffer.from(bytesRespuesta));
+    return new StreamableFile(Buffer.from(bytesRespuesta));
   }
 }

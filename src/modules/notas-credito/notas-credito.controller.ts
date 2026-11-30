@@ -6,6 +6,7 @@ import {
   Post,
   Query,
   Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -170,7 +171,7 @@ export class NotasCreditoController {
   async documentoPdf(
     @Param('id') id: string,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const nota = await this.notasCredito.findOne(id);
     const bytes = await this.generacion.documentoPdf(
       'La nota crédito',
@@ -182,6 +183,6 @@ export class NotasCreditoController {
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="${id}.pdf"`,
     });
-    res.send(bytes);
+    return new StreamableFile(Buffer.from(bytes));
   }
 }

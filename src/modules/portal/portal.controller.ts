@@ -1,5 +1,13 @@
 // src/modules/portal/portal.controller.ts
-import { Controller, Get, Param, Query, Res, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  Query,
+  Res,
+  StreamableFile,
+  UseGuards,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { FirebaseAuthGuard } from '../../common/guards/firebase-auth.guard';
@@ -50,13 +58,13 @@ export class PortalController {
     @Param('id') id: string,
     @CurrentUser() user: IRequestUser,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const bytes = await this.portal.documentoPdfDeFactura(user, id);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `inline; filename="${id}.pdf"`,
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   @Get('estado-cuenta')

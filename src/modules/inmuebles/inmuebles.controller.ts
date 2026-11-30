@@ -11,6 +11,7 @@ import {
   Put,
   Query,
   Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
@@ -118,14 +119,14 @@ export class InmueblesController {
   @CheckAbility({ action: 'read', subject: 'Inmueble' })
   async generarListadoPdf(
     @Res({ passthrough: true }) res: Response,
-  ): Promise<void> {
+  ): Promise<StreamableFile> {
     const bytes = await this.reporte.generarListadoPdf();
 
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': 'inline; filename="listado-inmuebles.pdf"',
     });
-    res.send(Buffer.from(bytes));
+    return new StreamableFile(Buffer.from(bytes));
   }
 
   /**
